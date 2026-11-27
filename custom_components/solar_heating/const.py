@@ -8,6 +8,7 @@ CONF_CLIMATE_ENTITIES = "climate_entities"
 CONF_AUXILIARY_SWITCHES = "auxiliary_switches"
 CONF_SOLAR_ENTITY = "solar_entity"
 CONF_SOLAR_THRESHOLD = "solar_threshold"
+CONF_SOLAR_THRESHOLD_BELOW = "solar_threshold_below"
 CONF_TEMPERATURE_DIFFERENCE = "temperature_difference"
 
 PRESET_RADIATORS_ONLY = "radiators_only"

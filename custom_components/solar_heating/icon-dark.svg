@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Sun -->
+  <circle cx="168" cy="168" r="72" fill="#FCD34D"/>
+  <g fill="none" stroke="#FCD34D" stroke-width="24" stroke-linecap="round">
+    <line x1="264" y1="168" x2="292" y2="168"/>
+    <line x1="236" y1="236" x2="256" y2="256"/>
+    <line x1="168" y1="264" x2="168" y2="292"/>
+    <line x1="100" y1="236" x2="80" y2="256"/>
+    <line x1="72" y1="168" x2="44" y2="168"/>
+    <line x1="100" y1="100" x2="80" y2="80"/>
+    <line x1="168" y1="72" x2="168" y2="44"/>
+    <line x1="236" y1="100" x2="256" y2="80"/>
+  </g>
+
+  <!-- Heat waves -->
+  <g fill="none" stroke="#FDE68A" stroke-width="20" stroke-linecap="round">
+    <path d="M322 250 Q312 238 322 226 Q332 214 322 202"/>
+    <path d="M372 250 Q362 238 372 226 Q382 214 372 202"/>
+  </g>
+
+  <!-- Radiator -->
+  <g fill="#FB923C">
+    <rect x="262" y="284" width="188" height="26" rx="13"/>
+    <rect x="262" y="430" width="188" height="26" rx="13"/>
+    <rect x="282" y="310" width="36" height="120" rx="12"/>
+    <rect x="338" y="310" width="36" height="120" rx="12"/>
+    <rect x="394" y="310" width="36" height="120" rx="12"/>
+  </g>
+</svg>

@@ -4,3 +4,6 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+.ha-test/*
+!.ha-test/start.cmd
+!.ha-test/stop.cmd

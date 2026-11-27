@@ -32,6 +32,15 @@ def temperature_difference_reached(
     )
 
 
+def solar_threshold_reached(
+    value: float, threshold: float | None, activate_below: bool
+) -> bool:
+    """Compare a solar sensor reading with its configured threshold."""
+    if threshold is None or not math.isfinite(value):
+        return False
+    return value < threshold if activate_below else value >= threshold
+
+
 def should_heat_auxiliary(
     preset: str,
     *,
@@ -49,5 +58,5 @@ def should_heat_auxiliary(
     if preset == PRESET_ALL_HEATERS:
         return heat_demand
     if preset == PRESET_SOLAR_ASSISTED:
-        return (solar_available and heat_demand) or temperature_difference_reached
+        return heat_demand and (solar_available or temperature_difference_reached)
     return False

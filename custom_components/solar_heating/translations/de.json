@@ -18,7 +18,19 @@
           "auxiliary_switches": "Schalter für Zusatzheizer, zum Beispiel Heizplatten.",
           "solar_entity": "Wähle eine binäre Entität oder einen Leistungssensor. Leer lassen, um die Solarfunktion zu deaktivieren.",
           "solar_threshold": "Bei einem Leistungssensor erforderlich. Die Einheit entspricht der Einheit des ausgewählten Sensors.",
-          "temperature_difference": "Optional. Im Modus Solarunterstützt können Zusatzheizer auch laufen, wenn die Durchschnittstemperatur den Sollwert um mehr als diesen Wert in Grad Celsius unterschreitet."
+          "temperature_difference": "Optional. Im Modus Solarunterstützt kann dieser Wert die Solarfreigabe ersetzen, wenn die Durchschnittstemperatur den Sollwert um mehr als diesen Wert in Grad Celsius unterschreitet. Ein Thermostat muss weiterhin Heizbedarf melden."
+        }
+      },
+      "solar_threshold": {
+        "title": "Solar-Schwellwert konfigurieren",
+        "description": "Lege den Schwellwert für den ausgewählten numerischen Solarsensor fest.",
+        "data": {
+          "solar_threshold": "Schwellwert der Solarleistung",
+          "solar_threshold_below": "Solarfreigabe bei Unterschreiten aktivieren"
+        },
+        "data_description": {
+          "solar_threshold": "Für einen Leistungssensor erforderlich. Die Einheit entspricht der Einheit des ausgewählten Sensors.",
+          "solar_threshold_below": "Wenn aktiviert, ist die Solarfreigabe unterhalb des Schwellwerts aktiv. Andernfalls gilt sie ab dem Schwellwert."
         }
       }
     },
@@ -42,6 +54,18 @@
           "solar_entity": "Entität für die Solarfreigabe",
           "solar_threshold": "Schwellwert der Solarleistung",
           "temperature_difference": "Optionaler Temperaturunterschied (°C)"
+        }
+      },
+      "solar_threshold": {
+        "title": "Solar-Schwellwert konfigurieren",
+        "description": "Lege den Schwellwert für den ausgewählten numerischen Solarsensor fest.",
+        "data": {
+          "solar_threshold": "Schwellwert der Solarleistung",
+          "solar_threshold_below": "Solarfreigabe bei Unterschreiten aktivieren"
+        },
+        "data_description": {
+          "solar_threshold": "Für einen Leistungssensor erforderlich. Die Einheit entspricht der Einheit des ausgewählten Sensors.",
+          "solar_threshold_below": "Wenn aktiviert, ist die Solarfreigabe unterhalb des Schwellwerts aktiv. Andernfalls gilt sie ab dem Schwellwert."
         }
       }
     },

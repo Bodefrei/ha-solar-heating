@@ -25,6 +25,7 @@ from .const import (
     CONF_CLIMATE_ENTITIES,
     CONF_SOLAR_ENTITY,
     CONF_SOLAR_THRESHOLD,
+    CONF_SOLAR_THRESHOLD_BELOW,
     CONF_TEMPERATURE_DIFFERENCE,
     DOMAIN,
     PRESETS,
@@ -32,6 +33,7 @@ from .const import (
 )
 from .logic import (
     average_temperature,
+    solar_threshold_reached,
     should_heat_auxiliary,
     temperature_difference_reached,
 )
@@ -65,6 +67,9 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
         self._switches: list[str] = config.get(CONF_AUXILIARY_SWITCHES, [])
         self._solar_entity: str | None = config.get(CONF_SOLAR_ENTITY)
         self._solar_threshold: float | None = config.get(CONF_SOLAR_THRESHOLD)
+        self._solar_threshold_below: bool = config.get(
+            CONF_SOLAR_THRESHOLD_BELOW, False
+        )
         self._temperature_difference: float | None = config.get(
             CONF_TEMPERATURE_DIFFERENCE
         )
@@ -287,10 +292,10 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
             value = float(state.state)
         except ValueError:
             return False
-        return (
-            self._solar_threshold is not None
-            and math.isfinite(value)
-            and value >= self._solar_threshold
+        return solar_threshold_reached(
+            value,
+            self._solar_threshold,
+            self._solar_threshold_below,
         )
 
     def _available_thermostat_states(self) -> list[State]:

@@ -10,6 +10,7 @@ from custom_components.solar_heating.const import (
 )
 from custom_components.solar_heating.logic import (
     average_temperature,
+    solar_threshold_reached,
     should_heat_auxiliary,
     temperature_difference_reached,
 )
@@ -30,6 +31,13 @@ class HeatingLogicTests(unittest.TestCase):
         self.assertFalse(temperature_difference_reached(26.0, 22.0, 3.0))
         self.assertFalse(temperature_difference_reached(17.0, 22.0, None))
 
+    def test_solar_threshold_supports_above_and_below_modes(self) -> None:
+        self.assertTrue(solar_threshold_reached(100.0, 80.0, activate_below=False))
+        self.assertFalse(solar_threshold_reached(79.0, 80.0, activate_below=False))
+        self.assertTrue(solar_threshold_reached(79.0, 80.0, activate_below=True))
+        self.assertFalse(solar_threshold_reached(80.0, 80.0, activate_below=True))
+        self.assertFalse(solar_threshold_reached(79.0, None, activate_below=True))
+
     def test_radiators_only_never_turns_on_auxiliary_heating(self) -> None:
         self.assertFalse(
             self._should_heat(PRESET_RADIATORS_ONLY, heat_demand=True, solar=True)
@@ -43,10 +51,21 @@ class HeatingLogicTests(unittest.TestCase):
             self._should_heat(PRESET_SOLAR_ASSISTED, heat_demand=True, solar=False)
         )
 
-    def test_solar_mode_temperature_difference_can_override_solar(self) -> None:
+    def test_solar_mode_temperature_difference_only_overrides_solar(self) -> None:
         self.assertTrue(
             self._should_heat(
-                PRESET_SOLAR_ASSISTED, solar=False, temperature_difference=True
+                PRESET_SOLAR_ASSISTED,
+                heat_demand=True,
+                solar=False,
+                temperature_difference=True,
+            )
+        )
+        self.assertFalse(
+            self._should_heat(
+                PRESET_SOLAR_ASSISTED,
+                heat_demand=False,
+                solar=False,
+                temperature_difference=True,
             )
         )
 

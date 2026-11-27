@@ -18,7 +18,19 @@
           "auxiliary_switches": "Switches that control auxiliary heaters, such as heating panels.",
           "solar_entity": "Choose a binary entity or a power sensor. Leave empty to disable solar-based operation.",
           "solar_threshold": "Required for a power sensor. Uses the same unit as the selected sensor.",
-          "temperature_difference": "Optional. In Solar assisted mode, auxiliary heaters may also run when the average temperature is more than this many degrees Celsius below the target."
+          "temperature_difference": "Optional. In Solar assisted mode, this can override solar availability when the average temperature is more than this many degrees Celsius below the target. A thermostat must still request heat."
+        }
+      },
+      "solar_threshold": {
+        "title": "Configure solar threshold",
+        "description": "Set the threshold for the selected numeric solar sensor.",
+        "data": {
+          "solar_threshold": "Solar power threshold",
+          "solar_threshold_below": "Activate solar availability below the threshold"
+        },
+        "data_description": {
+          "solar_threshold": "Required for a power sensor. Uses the same unit as the selected sensor.",
+          "solar_threshold_below": "When enabled, solar is available below the threshold. Otherwise it is available at or above the threshold."
         }
       }
     },
@@ -42,6 +54,18 @@
           "solar_entity": "Solar availability entity",
           "solar_threshold": "Solar power threshold",
           "temperature_difference": "Optional temperature difference (°C)"
+        }
+      },
+      "solar_threshold": {
+        "title": "Configure solar threshold",
+        "description": "Set the threshold for the selected numeric solar sensor.",
+        "data": {
+          "solar_threshold": "Solar power threshold",
+          "solar_threshold_below": "Activate solar availability below the threshold"
+        },
+        "data_description": {
+          "solar_threshold": "Required for a power sensor. Uses the same unit as the selected sensor.",
+          "solar_threshold_below": "When enabled, solar is available below the threshold. Otherwise it is available at or above the threshold."
         }
       }
     },
