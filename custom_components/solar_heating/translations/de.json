@@ -1,0 +1,72 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Solar Heating einrichten",
+        "description": "Wähle die Heizkörperthermostate und optionale Zusatzheizer für diese Heizgruppe aus.",
+        "data": {
+          "name": "Name",
+          "climate_entities": "Heizkörperthermostate",
+          "auxiliary_switches": "Schalter der Zusatzheizer",
+          "solar_entity": "Entität für die Solarfreigabe",
+          "solar_threshold": "Schwellwert der Solarleistung",
+          "temperature_difference": "Optionaler Temperaturunterschied (°C)"
+        },
+        "data_description": {
+          "name": "Name dieses kombinierten Heizgeräts.",
+          "climate_entities": "Wähle Climate-Entitäten aus, die Heizen unterstützen und das Attribut hvac_action bereitstellen.",
+          "auxiliary_switches": "Schalter für Zusatzheizer, zum Beispiel Heizplatten.",
+          "solar_entity": "Wähle eine binäre Entität oder einen Leistungssensor. Leer lassen, um die Solarfunktion zu deaktivieren.",
+          "solar_threshold": "Bei einem Leistungssensor erforderlich. Die Einheit entspricht der Einheit des ausgewählten Sensors.",
+          "temperature_difference": "Optional. Im Modus Solarunterstützt können Zusatzheizer auch laufen, wenn die Durchschnittstemperatur den Sollwert um mehr als diesen Wert in Grad Celsius unterschreitet."
+        }
+      }
+    },
+    "error": {
+      "select_thermostat": "Wähle mindestens ein Heizkörperthermostat aus.",
+      "unsupported_thermostat": "Jedes Thermostat muss Heizen unterstützen und das Attribut hvac_action bereitstellen.",
+      "solar_threshold_required": "Gib für den ausgewählten Leistungssensor einen nicht negativen Schwellwert ein."
+    },
+    "abort": {
+      "already_configured": "Eine Heizgruppe mit diesem Namen ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Solar Heating konfigurieren",
+        "description": "Ändere die Entitäten und optionalen Heizschwellwerte dieser Gruppe.",
+        "data": {
+          "climate_entities": "Heizkörperthermostate",
+          "auxiliary_switches": "Schalter der Zusatzheizer",
+          "solar_entity": "Entität für die Solarfreigabe",
+          "solar_threshold": "Schwellwert der Solarleistung",
+          "temperature_difference": "Optionaler Temperaturunterschied (°C)"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Gib einen Namen für diese Heizgruppe ein.",
+      "select_thermostat": "Wähle mindestens ein Heizkörperthermostat aus.",
+      "unsupported_thermostat": "Jedes Thermostat muss Heizen unterstützen und das Attribut hvac_action bereitstellen.",
+      "solar_threshold_required": "Gib für den ausgewählten Leistungssensor einen nicht negativen Schwellwert ein."
+    }
+  },
+  "entity": {
+    "climate": {
+      "combined_heating": {
+        "name": "Heizung",
+        "state_attributes": {
+          "preset_mode": {
+            "name": "Heizstrategie",
+            "state": {
+              "radiators_only": "Nur Heizkörper",
+              "solar_assisted": "Solarunterstützt",
+              "all_heaters": "Alle Heizgeräte"
+            }
+          }
+        }
+      }
+    }
+  }
+}

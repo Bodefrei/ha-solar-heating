@@ -1,0 +1,72 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Solar Heating",
+        "description": "Choose the radiator thermostats and optional auxiliary heaters for this heating group.",
+        "data": {
+          "name": "Name",
+          "climate_entities": "Radiator thermostats",
+          "auxiliary_switches": "Auxiliary heater switches",
+          "solar_entity": "Solar availability entity",
+          "solar_threshold": "Solar power threshold",
+          "temperature_difference": "Optional temperature difference (°C)"
+        },
+        "data_description": {
+          "name": "Name of this combined heating device.",
+          "climate_entities": "Select climate entities that support heating and expose the hvac_action attribute.",
+          "auxiliary_switches": "Switches that control auxiliary heaters, such as heating panels.",
+          "solar_entity": "Choose a binary entity or a power sensor. Leave empty to disable solar-based operation.",
+          "solar_threshold": "Required for a power sensor. Uses the same unit as the selected sensor.",
+          "temperature_difference": "Optional. In Solar assisted mode, auxiliary heaters may also run when the average temperature is more than this many degrees Celsius below the target."
+        }
+      }
+    },
+    "error": {
+      "select_thermostat": "Select at least one radiator thermostat.",
+      "unsupported_thermostat": "Each thermostat must support heating and expose the hvac_action attribute.",
+      "solar_threshold_required": "Enter a non-negative threshold for the selected power sensor."
+    },
+    "abort": {
+      "already_configured": "A heating group with this name is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure Solar Heating",
+        "description": "Update the entities and optional heating thresholds for this group.",
+        "data": {
+          "climate_entities": "Radiator thermostats",
+          "auxiliary_switches": "Auxiliary heater switches",
+          "solar_entity": "Solar availability entity",
+          "solar_threshold": "Solar power threshold",
+          "temperature_difference": "Optional temperature difference (°C)"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Enter a name for this heating group.",
+      "select_thermostat": "Select at least one radiator thermostat.",
+      "unsupported_thermostat": "Each thermostat must support heating and expose the hvac_action attribute.",
+      "solar_threshold_required": "Enter a non-negative threshold for the selected power sensor."
+    }
+  },
+  "entity": {
+    "climate": {
+      "combined_heating": {
+        "name": "Heating",
+        "state_attributes": {
+          "preset_mode": {
+            "name": "Heating strategy",
+            "state": {
+              "radiators_only": "Radiators only",
+              "solar_assisted": "Solar assisted",
+              "all_heaters": "All heaters"
+            }
+          }
+        }
+      }
+    }
+  }
+}

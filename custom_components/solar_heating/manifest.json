@@ -1,0 +1,12 @@
+{
+  "domain": "solar_heating",
+  "name": "Solar Heating",
+  "codeowners": ["@Bodefrei"],
+  "config_flow": true,
+  "documentation": "https://github.com/Bodefrei/ha-solar-heating",
+  "integration_type": "helper",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Bodefrei/ha-solar-heating/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
