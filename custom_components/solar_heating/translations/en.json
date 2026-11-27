@@ -88,6 +88,21 @@
               "solar_assisted": "Solar assisted",
               "all_heaters": "All heaters"
             }
+          },
+          "solar_availability_configured": {
+            "name": "Solar availability configured"
+          },
+          "solar_available": {
+            "name": "Solar currently available"
+          },
+          "auxiliary_heating_configured": {
+            "name": "Auxiliary heating configured"
+          },
+          "auxiliary_heating_active": {
+            "name": "Auxiliary heating active"
+          },
+          "temperature_difference_override_active": {
+            "name": "Temperature-difference override active"
           }
         }
       }

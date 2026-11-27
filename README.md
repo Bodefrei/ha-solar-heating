@@ -24,15 +24,42 @@ Once a release is available, add this repository to HACS as a custom integration
 
 After installation, add **Solar Heating** from **Settings → Devices & services → Add integration**. Select the climate entities, optional heater switches, and (optionally) a solar signal. Numeric sensors need a threshold in the same unit reported by the sensor; you can choose whether solar availability is active below or at/above that threshold. Binary sensors and input booleans are used as on/off signals and do not need a threshold. A Home Assistant template binary sensor can be selected as a dynamic solar signal.
 
+### Lovelace cards
+
+The integration automatically loads its custom cards in Home Assistant's frontend. After setting up the integration, reload the dashboard and choose either **Solar Heating Thermostat** or **Solar Heating Tile** from the card picker. Both variants are suggested when selecting a combined Solar Heating climate entity, and each suggestion selects that entity automatically. Both variants share a visual editor where you can select the climate entity and optionally set a card title; the entity selector is restricted to climate entities.
+
+**Solar Heating Thermostat** uses Home Assistant's native thermostat card for the temperature dial, current temperature, heating/idle status, and target controls. Solar availability and auxiliary-heater status appear as colored icons inside the dial.
+
+**Solar Heating Tile** is a compact alternative based on Home Assistant's native Tile card. It shows the solar-availability and auxiliary-heater status icons side by side to the right of the title/state, and uses the built-in target-temperature buttons along the bottom of the tile.
+
+Manual YAML configuration is also supported; use the actual combined climate entity ID created for your heating group:
+
+```yaml
+type: custom:solar-heating-card
+entity: climate.solar_heating
+```
+
+To use the compact variant instead, set the card type to `custom:solar-heating-tile`:
+
+```yaml
+type: custom:solar-heating-tile
+entity: climate.solar_heating
+```
+
+An optional `name` overrides either card's title. Existing YAML configurations for `custom:solar-heating-card` containing `size: compact`, `size: normal`, or `size: large` remain valid; the legacy option is ignored, and the large thermostat card's behavior is unchanged. For both variants, the solar icon is gold when solar is available and gray otherwise or when unconfigured. The auxiliary-heater icon is gray when off, gold when active for another reason, and red when the temperature-difference override is the current reason. Localized tooltips and accessible labels are provided in English and German.
+
+The integration serves and registers this module at `/solar_heating/solar-heating-card.js`; no separate card download, dashboard resource entry, or frontend build is required.
+
 ## Localization
 
-Repository documentation and source code are written in English. The setup flow and combined climate entity are available in English and German.
+Repository documentation and source code are written in English. The setup flow, combined climate entity, and card/editor labels are available in English and German.
 
 ## Heating behavior
 
 - The combined climate entity supports **Heat** and **Off**. Its target temperature is sent to every selected thermostat.
 - Its current temperature is the average of valid current temperatures from available thermostats.
 - Presets are **Radiators only**, **Solar assisted**, and **All heaters**.
+- The selected heating strategy preset is retained across Home Assistant restarts.
 - Auxiliary switches turn on in **All heaters** when at least one available thermostat reports `hvac_action: heating`.
 - In **Solar assisted**, auxiliary switches turn on when solar is available and a thermostat requests heat. An optional temperature-difference setting can override the solar-availability requirement when the average current temperature is more than that amount below the target; a thermostat must still request heat.
 - Auxiliary switches turn off when the heating group is off or no selected thermostat is available. Unavailable thermostats are ignored while calculating averages and heating demand.

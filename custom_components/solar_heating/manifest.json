@@ -3,6 +3,7 @@
   "name": "Solar Heating",
   "codeowners": ["@Bodefrei"],
   "config_flow": true,
+  "dependencies": ["frontend"],
   "documentation": "https://github.com/Bodefrei/ha-solar-heating",
   "integration_type": "helper",
   "iot_class": "calculated",

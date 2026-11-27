@@ -32,6 +32,30 @@ def temperature_difference_reached(
     )
 
 
+def temperature_difference_override_active(
+    preset: str,
+    *,
+    heating_enabled: bool,
+    thermostat_available: bool,
+    heat_demand: bool,
+    solar_available: bool,
+    auxiliary_configured: bool,
+    difference_configured: bool,
+    temperature_difference_reached: bool,
+) -> bool:
+    """Return whether the configured delta is currently enabling auxiliary heat."""
+    return (
+        preset == PRESET_SOLAR_ASSISTED
+        and heating_enabled
+        and thermostat_available
+        and heat_demand
+        and not solar_available
+        and auxiliary_configured
+        and difference_configured
+        and temperature_difference_reached
+    )
+
+
 def solar_threshold_reached(
     value: float, threshold: float | None, activate_below: bool
 ) -> bool:

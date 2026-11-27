@@ -18,6 +18,7 @@ from homeassistant.helpers import entity_platform
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.helpers.storage import Store
 from homeassistant.util.unit_conversion import TemperatureConverter
 
 from .const import (
@@ -36,7 +37,9 @@ from .logic import (
     solar_threshold_reached,
     should_heat_auxiliary,
     temperature_difference_reached,
+    temperature_difference_override_active,
 )
+from .preset_storage import resolve_preset
 
 
 async def async_setup_entry(
@@ -45,7 +48,14 @@ async def async_setup_entry(
     async_add_entities: entity_platform.AddEntitiesCallback,
 ) -> None:
     """Set up the combined climate entity."""
-    async_add_entities([SolarHeatingClimate(entry)])
+    async_add_entities(
+        [
+            SolarHeatingClimate(
+                entry,
+                Store(hass, 1, f"{DOMAIN}_preset_{entry.entry_id}"),
+            )
+        ]
+    )
 
 
 class SolarHeatingClimate(RestoreEntity, ClimateEntity):
@@ -60,7 +70,7 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
     )
     _attr_target_temperature_step = 0.5
 
-    def __init__(self, entry: ConfigEntry) -> None:
+    def __init__(self, entry: ConfigEntry, preset_store: Store) -> None:
         """Initialize the combined entity."""
         config = {**entry.data, **entry.options}
         self._thermostats: list[str] = config[CONF_CLIMATE_ENTITIES]
@@ -73,6 +83,7 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
         self._temperature_difference: float | None = config.get(
             CONF_TEMPERATURE_DIFFERENCE
         )
+        self._preset_store = preset_store
         self._preset = PRESET_RADIATORS_ONLY
         self._requested_target_temperature: float | None = None
         self._requested_hvac_mode: HVACMode | None = None
@@ -143,13 +154,36 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
             else self._requested_target_temperature
         )
 
+    @property
+    def extra_state_attributes(self) -> dict[str, bool]:
+        """Expose current, read-only status for dashboards and automations."""
+        return {
+            "solar_heating_entity": True,
+            "solar_availability_configured": self._solar_entity is not None,
+            "solar_available": self._is_solar_available(),
+            "auxiliary_heating_configured": bool(self._switches),
+            "auxiliary_heating_active": any(
+                (state := self.hass.states.get(entity_id)) is not None
+                and state.state == "on"
+                for entity_id in self._switches
+            ),
+            "temperature_difference_override_active": (
+                self._temperature_difference_override_is_active()
+            ),
+        }
+
     async def async_added_to_hass(self) -> None:
         """Watch all selected entities and calculate outputs on startup."""
         await super().async_added_to_hass()
-        if (last_state := await self.async_get_last_state()) is not None:
-            preset = last_state.attributes.get("preset_mode")
-            if preset in PRESETS:
-                self._preset = preset
+        stored_data = await self._preset_store.async_load()
+        last_state = await self.async_get_last_state()
+        restored_preset = (
+            last_state.attributes.get("preset_mode") if last_state is not None else None
+        )
+        self._preset, migrate_preset = resolve_preset(stored_data, restored_preset)
+        if migrate_preset:
+            await self._preset_store.async_save({"preset": self._preset})
+        if last_state is not None:
             target = last_state.attributes.get("temperature")
             if (
                 isinstance(target, (int, float))
@@ -211,6 +245,7 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
         """Change the heating strategy and update auxiliary heaters."""
         if preset_mode not in PRESETS:
             raise ValueError(f"Unsupported heating preset: {preset_mode}")
+        await self._preset_store.async_save({"preset": preset_mode})
         self._preset = preset_mode
         await self._async_update_outputs()
         self.async_write_ha_state()
@@ -236,6 +271,7 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
             target_temperature,
             self._temperature_difference,
         )
+        solar_available = self._is_solar_available()
         should_heat = should_heat_auxiliary(
             self._preset,
             heating_enabled=self.hvac_mode == HVACMode.HEAT,
@@ -244,10 +280,32 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
                 state.attributes.get("hvac_action") == HVACAction.HEATING
                 for state in thermostat_states
             ),
-            solar_available=self._is_solar_available(),
+            solar_available=solar_available,
             temperature_difference_reached=delta_reached,
         )
         await self._set_switches(should_heat)
+
+    def _temperature_difference_override_is_active(self) -> bool:
+        """Check that the configured delta is the current reason for auxiliary heat."""
+        thermostat_states = self._available_thermostat_states()
+        delta_reached = temperature_difference_reached(
+            self._to_celsius(self.native_current_temperature),
+            self._to_celsius(self.native_target_temperature),
+            self._temperature_difference,
+        )
+        return temperature_difference_override_active(
+            self._preset,
+            heating_enabled=self.hvac_mode == HVACMode.HEAT,
+            thermostat_available=bool(thermostat_states),
+            heat_demand=any(
+                state.attributes.get("hvac_action") == HVACAction.HEATING
+                for state in thermostat_states
+            ),
+            solar_available=self._is_solar_available(),
+            auxiliary_configured=bool(self._switches),
+            difference_configured=self._temperature_difference is not None,
+            temperature_difference_reached=delta_reached,
+        )
 
     def _to_celsius(self, temperature: float | None) -> float | None:
         """Convert a Home Assistant temperature to Celsius for threshold checks."""
