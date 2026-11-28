@@ -10,6 +10,7 @@ from custom_components.solar_heating.const import (
 )
 from custom_components.solar_heating.logic import (
     average_temperature,
+    overheat_lockout_state,
     resolve_solar_thresholds,
     solar_hysteresis_state,
     solar_threshold_reached,
@@ -34,6 +35,15 @@ class HeatingLogicTests(unittest.TestCase):
         self.assertFalse(temperature_difference_reached(19.0, 22.0, 3.0))
         self.assertFalse(temperature_difference_reached(26.0, 22.0, 3.0))
         self.assertFalse(temperature_difference_reached(17.0, 22.0, None))
+
+    def test_overheat_lockout_uses_fixed_hysteresis_boundaries(self) -> None:
+        target = 22.0
+        self.assertFalse(overheat_lockout_state(22.999, target, False))
+        self.assertTrue(overheat_lockout_state(23.0, target, False))
+        self.assertTrue(overheat_lockout_state(22.75, target, True))
+        self.assertFalse(overheat_lockout_state(22.5, target, True))
+        self.assertFalse(overheat_lockout_state(22.75, target, False))
+        self.assertTrue(overheat_lockout_state(None, target, True))
 
     def test_delta_override_is_active_only_when_it_is_the_current_reason(self) -> None:
         active = {
@@ -158,6 +168,41 @@ class HeatingLogicTests(unittest.TestCase):
             self._should_heat(PRESET_ALL_HEATERS, heat_demand=False, solar=True)
         )
 
+    def test_overheat_lockout_forces_auxiliary_heating_off_in_all_presets(self) -> None:
+        for preset in (
+            PRESET_SOLAR_ASSISTED,
+            PRESET_ALL_HEATERS,
+            PRESET_RADIATORS_ONLY,
+        ):
+            with self.subTest(preset=preset):
+                self.assertFalse(
+                    self._should_heat(
+                        preset,
+                        heat_demand=True,
+                        solar=True,
+                        temperature_difference=True,
+                        overheat_lockout=True,
+                    )
+                )
+        self.assertTrue(
+            self._should_heat(
+                PRESET_SOLAR_ASSISTED,
+                heat_demand=True,
+                solar=False,
+                temperature_difference=True,
+            )
+        )
+
+    def test_idle_thermostats_keep_auxiliaries_off_even_with_solar_and_delta(self) -> None:
+        self.assertFalse(
+            self._should_heat(
+                PRESET_SOLAR_ASSISTED,
+                heat_demand=False,
+                solar=True,
+                temperature_difference=True,
+            )
+        )
+
     def test_auxiliary_heating_stays_off_when_disabled_or_unavailable(self) -> None:
         self.assertFalse(
             self._should_heat(
@@ -183,6 +228,7 @@ class HeatingLogicTests(unittest.TestCase):
         temperature_difference: bool = False,
         heating_enabled: bool = True,
         thermostat_available: bool = True,
+        overheat_lockout: bool = False,
     ) -> bool:
         return should_heat_auxiliary(
             preset,
@@ -191,6 +237,7 @@ class HeatingLogicTests(unittest.TestCase):
             heat_demand=heat_demand,
             solar_available=solar,
             temperature_difference_reached=temperature_difference,
+            overheat_lockout=overheat_lockout,
         )
 
 

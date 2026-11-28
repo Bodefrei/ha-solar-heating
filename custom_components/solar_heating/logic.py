@@ -32,6 +32,26 @@ def temperature_difference_reached(
     )
 
 
+def overheat_lockout_state(
+    current_temperature: float | None,
+    target_temperature: float | None,
+    current_state: bool | None,
+) -> bool:
+    """Apply fixed overheat hysteresis around the target temperature."""
+    if (
+        current_temperature is None
+        or target_temperature is None
+        or not math.isfinite(current_temperature)
+        or not math.isfinite(target_temperature)
+    ):
+        return current_state is True
+    if current_temperature >= target_temperature + 1.0:
+        return True
+    if current_temperature <= target_temperature + 0.5:
+        return False
+    return current_state is True
+
+
 def temperature_difference_override_active(
     preset: str,
     *,
@@ -119,9 +139,10 @@ def should_heat_auxiliary(
     heat_demand: bool,
     solar_available: bool,
     temperature_difference_reached: bool,
+    overheat_lockout: bool = False,
 ) -> bool:
     """Decide whether auxiliary heaters should be on."""
-    if not heating_enabled or not thermostat_available:
+    if overheat_lockout or not heating_enabled or not thermostat_available:
         return False
     if preset == PRESET_RADIATORS_ONLY:
         return False
