@@ -14,6 +14,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "custom_components" / "solar_heating" / "manifest.json"
 MANIFEST_IN_REPO = "custom_components/solar_heating/manifest.json"
+README = ROOT / "README.md"
+README_VERSION_MARKER = "<!-- solar-heating-version -->"
+README_VERSION_LABEL = "**Integration version:**"
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 BUMP_NAMES = {"major", "minor", "patch"}
 PROPOSAL_MARKER = "<!-- solar-heating-release-proposal:v1 -->"
@@ -53,6 +56,51 @@ def increment(version: tuple[int, int, int], bump: str) -> str:
     if bump == "patch":
         return f"{major}.{minor}.{patch + 1}"
     raise ValueError(f"Unsupported SemVer bump: {bump!r}")
+
+
+def read_readme_version(readme: str) -> str:
+    """Read the visible version immediately following the unique marker."""
+    lines = readme.splitlines()
+    markers = [index for index, line in enumerate(lines) if line.strip() == README_VERSION_MARKER]
+    if len(markers) != 1 or markers[0] + 1 >= len(lines):
+        raise ValueError("README must contain exactly one solar-heating version marker.")
+    match = re.fullmatch(
+        rf"{re.escape(README_VERSION_LABEL)} `([^`]+)`",
+        lines[markers[0] + 1].strip(),
+    )
+    if match is None:
+        raise ValueError("README version marker is missing its visible version line.")
+    version = match.group(1)
+    parse_version(version)
+    return version
+
+
+def build_proposal_files(
+    manifest_text: str,
+    readme_text: str,
+    base_version: str,
+    proposed_version: str,
+) -> tuple[str, str]:
+    """Return candidate manifest and README contents without editing dev."""
+    parse_version(base_version)
+    parse_version(proposed_version)
+    manifest = json.loads(manifest_text)
+    if manifest.get("version") != base_version:
+        raise ValueError("Candidate manifest does not match the proposal baseline.")
+    if read_readme_version(readme_text) != base_version:
+        raise ValueError("Candidate README version does not match the proposal baseline.")
+
+    manifest["version"] = proposed_version
+    updated_manifest = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+    lines = readme_text.splitlines()
+    marker_index = next(
+        index for index, line in enumerate(lines) if line.strip() == README_VERSION_MARKER
+    )
+    lines[marker_index + 1] = f"{README_VERSION_LABEL} `{proposed_version}`"
+    updated_readme = "\n".join(lines)
+    if readme_text.endswith(("\n", "\r")):
+        updated_readme += "\n"
+    return updated_manifest, updated_readme
 
 
 def validate_notes(notes: str) -> str:
@@ -144,6 +192,11 @@ def manifest_at(ref: str) -> dict:
     return json.loads(git("show", f"{ref}:{MANIFEST_IN_REPO}"))
 
 
+def readme_at(ref: str) -> str:
+    """Read the repository README from a Git ref."""
+    return git("show", f"{ref}:README.md")
+
+
 def semver_tags() -> list[tuple[tuple[int, int, int], str]]:
     """Return stable version tags in ascending semantic order."""
     tags = []
@@ -160,6 +213,51 @@ def verify_latest_tag_matches(version: str) -> None:
         raise RuntimeError(
             f"Latest version tag {tags[-1][1]} does not match main manifest {version}."
         )
+
+
+def should_prepare_proposal(
+    trees_identical: bool, current_version: str, tags: set[str]
+) -> bool:
+    """Allow an identical-tree proposal when the current version was never tagged."""
+    return not (trees_identical and f"v{current_version}" in tags)
+
+
+def validate_publication_state(
+    manifest_version: str,
+    readme_version: str,
+    proposal: dict[str, str],
+    *,
+    tag_exists: bool,
+    latest_tag_version: str | None,
+    tagged_manifest_version: str | None = None,
+    tagged_readme_version: str | None = None,
+) -> bool:
+    """Validate merged files and return whether the version tag must be created."""
+    version = proposal["version"]
+    base_version = proposal["base_version"]
+    parse_version(manifest_version)
+    parse_version(readme_version)
+    if manifest_version != version or readme_version != version:
+        raise RuntimeError(
+            "Merged manifest and README versions must both match the proposal."
+        )
+
+    if tag_exists:
+        if latest_tag_version != version:
+            raise RuntimeError("The existing release tag is not the latest version tag.")
+        if (
+            tagged_manifest_version != version
+            or tagged_readme_version != version
+        ):
+            raise RuntimeError("Existing release tag has mismatched version files.")
+        return False
+
+    if latest_tag_version is not None and latest_tag_version != base_version:
+        raise RuntimeError(
+            f"Latest version tag v{latest_tag_version} does not match proposal "
+            f"baseline {base_version}."
+        )
+    return True
 
 
 def copilot_response(
@@ -232,9 +330,14 @@ def copilot_response(
     return {"bump": bump, "notes": notes}
 
 
-def changed_areas() -> str:
+def changed_areas(include_history: bool = False) -> str:
     """Summarize changed paths relative to main without reading source contents."""
-    paths = git("diff", "--name-only", "origin/main...origin/dev").splitlines()
+    if include_history:
+        paths = git(
+            "log", "-n", "50", "--format=", "--name-only", "origin/dev"
+        ).splitlines()
+    else:
+        paths = git("diff", "--name-only", "origin/main...origin/dev").splitlines()
     areas: dict[str, int] = {}
     for path in paths:
         first_part = path.split("/", 1)[0]
@@ -277,6 +380,12 @@ def prepare_proposal() -> None:
         raise RuntimeError(
             "dev manifest is not synchronized with main; refusing a stale proposal."
         )
+    if read_readme_version(readme_at("origin/dev")) != base_version:
+        raise RuntimeError(
+            "dev README version is not synchronized with main; refusing a stale proposal."
+        )
+    git("fetch", "origin", "--tags")
+    tags = semver_tags()
     verify_latest_tag_matches(base_version)
 
     differences = subprocess.run(
@@ -284,24 +393,34 @@ def prepare_proposal() -> None:
         cwd=ROOT,
         check=False,
     )
-    if differences.returncode == 0:
+    if differences.returncode not in {0, 1}:
+        raise RuntimeError("Unable to compare dev and main.")
+    if not should_prepare_proposal(
+        differences.returncode == 0,
+        base_version,
+        {tag for _, tag in tags},
+    ):
         print("dev and main have identical trees; no release proposal is needed.")
         write_output("proposal", "false")
         return
-    if differences.returncode != 1:
-        raise RuntimeError("Unable to compare dev and main.")
 
-    subjects = git(
-        "log", "-n", "50", "--format=%s", unreleased_commit_range()
-    ).splitlines()
+    current_version_is_tagged = f"v{base_version}" in {tag for _, tag in tags}
+    if current_version_is_tagged:
+        subjects = git(
+            "log", "-n", "50", "--format=%s", unreleased_commit_range()
+        ).splitlines()
+    else:
+        # A prior proposal may already be merged while its tag was never created.
+        # Use bounded commit metadata so an identical tree can still be recovered.
+        subjects = git("log", "-n", "50", "--format=%s", "origin/dev").splitlines()
     subjects = [
         subject
         for subject in subjects
         if not subject.startswith(("chore(release):", "chore(release-sync):"))
     ]
     metadata = (
-        f"{len(subjects)} unreleased commit subject(s) considered (most recent 50); "
-        f"changed areas: {changed_areas()}"
+        f"{len(subjects)} commit subject(s) considered (most recent 50); "
+        f"changed areas: {changed_areas(not current_version_is_tagged)}"
     )
     override = os.environ.get("BUMP_OVERRIDE", "auto")
     if override not in {"auto", *BUMP_NAMES}:
@@ -336,18 +455,34 @@ def prepare_proposal() -> None:
     body_path.write_text(body, encoding="utf-8")
     write_output("proposal", "true")
     write_output("version", version)
+    write_output("base_version", base_version)
     write_output("proposal_body", str(body_path))
     print(f"Prepared a {bump} proposal for v{version}.")
 
 
+def apply_proposal_files() -> None:
+    """Apply version changes only after checking out the isolated candidate branch."""
+    base_version = os.environ.get("BASE_VERSION", "")
+    proposed_version = os.environ.get("PROPOSED_VERSION", "")
+    updated_manifest, updated_readme = build_proposal_files(
+        MANIFEST.read_text(encoding="utf-8"),
+        README.read_text(encoding="utf-8"),
+        base_version,
+        proposed_version,
+    )
+    MANIFEST.write_text(updated_manifest, encoding="utf-8")
+    README.write_text(updated_readme, encoding="utf-8")
+    print(f"Updated candidate manifest and README to v{proposed_version}.")
+
+
 def prepare_publication() -> None:
-    """Apply a merged proposal's manifest version and prepare release notes."""
+    """Validate merged version files and prepare tag/release publication."""
     body = os.environ.get("RELEASE_PR_BODY", "")
     proposal = parse_proposal(body)
     current_manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     current_version = current_manifest.get("version")
     parse_version(current_version)
-    base = proposal["base_version"]
+    current_readme_version = read_readme_version(README.read_text(encoding="utf-8"))
     version = proposal["version"]
     tag = f"v{version}"
     tag_exists = subprocess.run(
@@ -356,35 +491,31 @@ def prepare_publication() -> None:
         check=False,
     ).returncode == 0
 
-    if current_version == base:
-        verify_latest_tag_matches(base)
-        if tag_exists:
-            raise RuntimeError(f"Release tag {tag} already exists.")
-        if git("rev-parse", "HEAD") != git("rev-parse", "origin/main"):
-            raise RuntimeError("Checked out commit is not the latest main tip.")
-        current_manifest["version"] = version
-        MANIFEST.write_text(
-            json.dumps(current_manifest, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-        )
-        needs_commit = True
-    elif current_version == version and tag_exists:
-        tagged_manifest = json.loads(
+    if git("rev-parse", "HEAD") != git("rev-parse", "origin/main"):
+        raise RuntimeError("Checked out commit is not the latest main tip.")
+    tags = semver_tags()
+    latest_tag_version = tags[-1][1][1:] if tags else None
+    tagged_manifest_version = None
+    tagged_readme_version = None
+    if tag_exists:
+        tagged_manifest_version = json.loads(
             git("show", f"{tag}:{MANIFEST_IN_REPO}")
-        )
-        if tagged_manifest.get("version") != version:
-            raise RuntimeError(f"Existing tag {tag} has a mismatched manifest.")
-        needs_commit = False
-    else:
-        raise RuntimeError(
-            f"Merged proposal expected manifest {base}, found {current_version}; "
-            "refusing to overwrite main."
-        )
+        ).get("version")
+        tagged_readme_version = read_readme_version(git("show", f"{tag}:README.md"))
+    needs_tag = validate_publication_state(
+        current_version,
+        current_readme_version,
+        proposal,
+        tag_exists=tag_exists,
+        latest_tag_version=latest_tag_version,
+        tagged_manifest_version=tagged_manifest_version,
+        tagged_readme_version=tagged_readme_version,
+    )
 
     notes_path = Path(os.environ["RUNNER_TEMP"]) / "solar-heating-release-notes.md"
     notes_path.write_text(proposal["notes"] + "\n", encoding="utf-8")
     write_output("publish", "true")
-    write_output("needs_commit", "true" if needs_commit else "false")
+    write_output("needs_tag", "true" if needs_tag else "false")
     write_output("tag", tag)
     write_output("notes_path", str(notes_path))
     print(f"Prepared publication of {tag}.")
@@ -446,13 +577,17 @@ def main() -> None:
     if len(sys.argv) != 2 or sys.argv[1] not in {
         "proposal",
         "publication",
+        "apply-proposal",
         "close-previous",
     }:
         raise ValueError(
-            "Usage: release_automation.py proposal|publication|close-previous"
+            "Usage: release_automation.py proposal|apply-proposal|"
+            "publication|close-previous"
         )
     if sys.argv[1] == "proposal":
         prepare_proposal()
+    elif sys.argv[1] == "apply-proposal":
+        apply_proposal_files()
     elif sys.argv[1] == "publication":
         prepare_publication()
     else:
