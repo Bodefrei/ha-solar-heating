@@ -66,15 +66,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE_BRANCH: automation/solar-heating-release-${{ github.run_id }}-${{ github.run_attempt }}
           PROPOSED_VERSION: ${{ steps.prepare.outputs.version }}
-          BASE_VERSION: ${{ steps.prepare.outputs.base_version }}
           PROPOSAL_BODY: ${{ steps.prepare.outputs.proposal_body }}
         run: |
           git checkout -b "${CANDIDATE_BRANCH}" origin/dev
-          python .github/scripts/release_automation.py apply-proposal
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add custom_components/solar_heating/manifest.json README.md
-          git commit -m "chore(release-proposal): v${PROPOSED_VERSION}"
           git push origin "HEAD:refs/heads/${CANDIDATE_BRANCH}"
           gh pr create \
             --base main \
