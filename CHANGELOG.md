@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.0]
+
+- Solar heating status indicators now provide clearer status information.
+- The solar heating card uses improved color coding.
+
 ## [0.4.1]
 
 - Updated the integration documentation.
