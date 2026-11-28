@@ -24,6 +24,7 @@ from homeassistant.util.unit_conversion import TemperatureConverter
 from .const import (
     CONF_AUXILIARY_SWITCHES,
     CONF_CLIMATE_ENTITIES,
+    CONF_OVERHEAT_PROTECTION,
     CONF_SOLAR_ENTITY,
     CONF_SOLAR_THRESHOLD,
     CONF_SOLAR_THRESHOLD_BELOW,
@@ -36,6 +37,7 @@ from .const import (
 )
 from .logic import (
     average_temperature,
+    overheat_lockout_state,
     resolve_solar_thresholds,
     solar_hysteresis_state,
     should_heat_auxiliary,
@@ -93,6 +95,10 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
         self._temperature_difference: float | None = config.get(
             CONF_TEMPERATURE_DIFFERENCE
         )
+        self._overheat_protection_enabled: bool = config.get(
+            CONF_OVERHEAT_PROTECTION, False
+        )
+        self._overheat_lockout = False
         self._preset_store = preset_store
         self._preset = PRESET_RADIATORS_ONLY
         self._solar_available: bool | None = None
@@ -181,6 +187,9 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
             "temperature_difference_override_active": (
                 self._temperature_difference_override_is_active()
             ),
+            "overheat_lockout_active": (
+                self._overheat_protection_enabled and self._overheat_lockout
+            ),
         }
 
     async def async_added_to_hass(self) -> None:
@@ -192,6 +201,10 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
             last_state.attributes.get("preset_mode") if last_state is not None else None
         )
         self._preset, migrate_preset = resolve_preset(stored_data, restored_preset)
+        if self._overheat_protection_enabled and last_state is not None:
+            self._overheat_lockout = (
+                last_state.attributes.get("overheat_lockout_active") is True
+            )
         if migrate_preset:
             await self._preset_store.async_save({"preset": self._preset})
         if last_state is not None:
@@ -268,7 +281,6 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
     def _handle_state_change(self, event: Event) -> None:
         """Update the combined entity when a selected entity changes."""
         self._clear_requested_hvac_mode_if_applied()
-        self.async_write_ha_state()
         self.hass.async_create_task(self._async_update_outputs())
 
     async def _async_update_outputs(
@@ -280,6 +292,14 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
         if target_temperature is None:
             target_temperature = self.native_target_temperature
         target_temperature = self._to_celsius(target_temperature)
+        if self._overheat_protection_enabled:
+            self._overheat_lockout = overheat_lockout_state(
+                current_temperature,
+                target_temperature,
+                self._overheat_lockout,
+            )
+        else:
+            self._overheat_lockout = False
         delta_reached = temperature_difference_reached(
             current_temperature,
             target_temperature,
@@ -296,11 +316,15 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
             ),
             solar_available=solar_available,
             temperature_difference_reached=delta_reached,
+            overheat_lockout=self._overheat_lockout,
         )
         await self._set_switches(should_heat)
+        self.async_write_ha_state()
 
     def _temperature_difference_override_is_active(self) -> bool:
         """Check that the configured delta is the current reason for auxiliary heat."""
+        if self._overheat_protection_enabled and self._overheat_lockout:
+            return False
         thermostat_states = self._available_thermostat_states()
         delta_reached = temperature_difference_reached(
             self._to_celsius(self.native_current_temperature),

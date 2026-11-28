@@ -10,7 +10,8 @@
           "auxiliary_switches": "Schalter der Zusatzheizer",
           "solar_entity": "Entität für die Solarfreigabe",
           "solar_threshold": "Schwellwert der Solarleistung",
-          "temperature_difference": "Optionaler Temperaturunterschied (°C)"
+          "temperature_difference": "Optionaler Temperaturunterschied (°C)",
+          "overheat_protection": "Überhitzungsschutz aktivieren"
         },
         "data_description": {
           "name": "Name dieses kombinierten Heizgeräts.",
@@ -18,7 +19,8 @@
           "auxiliary_switches": "Schalter für Zusatzheizer, zum Beispiel Heizplatten.",
           "solar_entity": "Wähle eine binäre Entität oder einen Leistungssensor. Leer lassen, um die Solarfunktion zu deaktivieren.",
           "solar_threshold": "Bei einem Leistungssensor erforderlich. Die Einheit entspricht der Einheit des ausgewählten Sensors.",
-          "temperature_difference": "Optional. Im Modus Solarunterstützt kann dieser Wert die Solarfreigabe ersetzen, wenn die Durchschnittstemperatur den Sollwert um mehr als diesen Wert in Grad Celsius unterschreitet. Ein Thermostat muss weiterhin Heizbedarf melden."
+          "temperature_difference": "Optional. Im Modus Solarunterstützt kann dieser Wert die fehlende Solarfreigabe ersetzen, wenn die Durchschnittstemperatur den Sollwert um mehr als diesen Wert in Grad Celsius unterschreitet. Ein verfügbares Thermostat muss weiterhin heizen; diese Einstellung erzeugt keinen Heizbedarf.",
+          "overheat_protection": "Optional und standardmäßig deaktiviert. Zusatzheizer werden gesperrt, wenn die durchschnittliche Ist-Temperatur 1,0 °C über dem Sollwert liegt. Die Sperre wird bei höchstens 0,5 °C über dem Sollwert aufgehoben."
         }
       },
       "solar_threshold": {
@@ -56,7 +58,12 @@
           "auxiliary_switches": "Schalter der Zusatzheizer",
           "solar_entity": "Entität für die Solarfreigabe",
           "solar_threshold": "Schwellwert der Solarleistung",
-          "temperature_difference": "Optionaler Temperaturunterschied (°C)"
+          "temperature_difference": "Optionaler Temperaturunterschied (°C)",
+          "overheat_protection": "Überhitzungsschutz aktivieren"
+        },
+        "data_description": {
+          "temperature_difference": "Im Modus Solarunterstützt ersetzt dieser Wert die fehlende Solarfreigabe nur, wenn ein verfügbares Thermostat heizt. Er erzeugt keinen Heizbedarf.",
+          "overheat_protection": "Standardmäßig deaktiviert. Zusatzheizer werden bei durchschnittlich mindestens Sollwert + 1,0 °C gesperrt und bei höchstens Sollwert + 0,5 °C wieder freigegeben. Die Schwellenwerte sind fest."
         }
       },
       "solar_threshold": {
@@ -109,6 +116,9 @@
           },
           "temperature_difference_override_active": {
             "name": "Temperaturunterschieds-Übersteuerung aktiv"
+          },
+          "overheat_lockout_active": {
+            "name": "Überhitzungsschutz-Sperre aktiv"
           }
         }
       }

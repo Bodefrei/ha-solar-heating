@@ -14,6 +14,7 @@ A Home Assistant custom integration for combining climate entities and auxiliary
 - Select radiator-only, solar-assisted, or all-heaters operation using climate presets.
 - Configure solar availability with a binary entity or a numeric sensor and directional on/off thresholds with hysteresis.
 - Optionally allow solar-assisted auxiliary heating when the average temperature is more than a configured Celsius difference below the target.
+- Optionally protect against overheating by locking out auxiliary heaters with fixed temperature hysteresis.
 - Use the average of valid current temperatures and ignore unavailable thermostats while at least one thermostat remains available.
 - Provide the setup flow and climate entity in English and German.
 
@@ -53,7 +54,7 @@ type: custom:solar-heating-tile
 entity: climate.solar_heating
 ```
 
-An optional `name` overrides either card's title. Existing YAML configurations for `custom:solar-heating-card` containing `size: compact`, `size: normal`, or `size: large` remain valid; the legacy option is ignored, and the large thermostat card's behavior is unchanged. For both variants, the preset icon is gray for **Radiators only**, green for **Solar assisted**, and blue for **All heaters**. The solar icon is gold when solar is available and gray otherwise or when unconfigured. The auxiliary-heater icon is gray when off, gold when active for another reason, and red when the temperature-difference override is the current reason. Localized tooltips and accessible labels are provided in English and German.
+An optional `name` overrides either card's title. Existing YAML configurations for `custom:solar-heating-card` containing `size: compact`, `size: normal`, or `size: large` remain valid; the legacy option is ignored, and the large thermostat card's behavior is unchanged. For both variants, the preset icon is gray for **Radiators only**, green for **Solar assisted**, and blue for **All heaters**. The solar icon is gold when solar is available and gray otherwise or when unconfigured. The auxiliary-heater icon is gray when off, gold when active for another reason, and red when the temperature-difference override is the current reason. During an active overheat lockout, it changes to an amber thermometer warning and its tooltip/accessibility label identifies the lockout. Localized tooltips and accessible labels are provided in English and German.
 
 The integration serves and registers this module at `/solar_heating/solar-heating-card.js`; no separate card download, dashboard resource entry, or frontend build is required.
 
@@ -68,7 +69,8 @@ Repository documentation and source code are written in English. The setup flow,
 - Presets are **Radiators only**, **Solar assisted**, and **All heaters**.
 - The selected heating strategy preset is retained across Home Assistant restarts.
 - Auxiliary switches turn on in **All heaters** when at least one available thermostat reports `hvac_action: heating`.
-- In **Solar assisted**, auxiliary switches turn on when solar is available and a thermostat requests heat. An optional temperature-difference setting can override the solar-availability requirement when the average current temperature is more than that amount below the target; a thermostat must still request heat.
+- In **Solar assisted**, auxiliary switches turn on when solar is available and a thermostat requests heat. The optional temperature-difference setting (A) can override the solar-availability requirement when the average current temperature is more than that amount below the target; at least one available thermostat must still report `hvac_action: heating`. The setting never creates heat demand by itself, and all-idle thermostats keep auxiliary switches off.
+- Optional overheat protection (B) is off by default. When enabled, it locks out auxiliary switches in both **Solar assisted** and **All heaters** when the average current temperature reaches at least 1.0 °C above the target. The lockout remains active through the deadband and clears at or below 0.5 °C above target. These fixed thresholds use Celsius after converting Home Assistant temperatures. The lockout state is restored after restart; while active it forces switches off even if a thermostat continues to report heating. **Radiators only** continues to keep auxiliary switches off.
 - Auxiliary switches turn off when the heating group is off or no selected thermostat is available. Unavailable thermostats are ignored while calculating averages and heating demand.
 - Thermostats must support heating and expose the `hvac_action` attribute. The setup flow reports thermostats that do not meet these requirements.
 

@@ -266,6 +266,13 @@ class SolarHeatingCard extends HTMLElement {
     const deltaOverride =
       auxiliaryActive &&
       attributes.temperature_difference_override_active === true;
+    const overheatLockout = attributes.overheat_lockout_active === true;
+    this._auxiliaryIndicator
+      .querySelector("ha-icon")
+      .setAttribute(
+        "icon",
+        overheatLockout ? "mdi:thermometer-alert" : "mdi:radiator"
+      );
 
     this._setIndicator(
       this._solarIndicator,
@@ -280,22 +287,28 @@ class SolarHeatingCard extends HTMLElement {
             : text.notAvailable
       }`
     );
-    this._setIndicator(
-      this._auxiliaryIndicator,
-      !auxiliaryActive
+    const auxiliaryColor = overheatLockout
+      ? "var(--warning-color, #f9a825)"
+      : !auxiliaryActive
         ? "var(--disabled-text-color, var(--secondary-text-color))"
         : deltaOverride
           ? "var(--error-color, #db4437)"
-          : "var(--warning-color, #f9a825)",
-      `${text.auxiliary}: ${
-        !auxiliaryConfigured
-          ? text.noAuxiliary
-          : !auxiliaryActive
-            ? text.inactive
-            : deltaOverride
-              ? text.activeDelta
-              : text.active
-      }`
+          : "var(--warning-color, #f9a825)";
+    const auxiliaryLabel = overheatLockout
+      ? text.overheatLockout
+      : `${text.auxiliary}: ${
+          !auxiliaryConfigured
+            ? text.noAuxiliary
+            : !auxiliaryActive
+              ? text.inactive
+              : deltaOverride
+                ? text.activeDelta
+                : text.active
+        }`;
+    this._setIndicator(
+      this._auxiliaryIndicator,
+      auxiliaryColor,
+      auxiliaryLabel
     );
     this._indicators.hidden = false;
   }
@@ -343,6 +356,7 @@ class SolarHeatingCard extends HTMLElement {
         active: "Active",
         activeDelta: "Active because of the temperature-difference override",
         inactive: "Inactive",
+        overheatLockout: "Overheat protection lockout active",
         noAuxiliary: "No auxiliary heaters configured",
         configureCard: "Choose a climate entity in the card editor.",
         cardError: "The Home Assistant thermostat card could not be loaded.",
@@ -374,6 +388,7 @@ class SolarHeatingCard extends HTMLElement {
         active: "Aktiv",
         activeDelta: "Aktiv durch die Temperaturunterschieds-Übersteuerung",
         inactive: "Inaktiv",
+        overheatLockout: "Überhitzungsschutz-Sperre aktiv",
         noAuxiliary: "Keine Zusatzheizer konfiguriert",
         configureCard: "Wähle im Karteneditor eine Klima-Entität aus.",
         cardError: "Die Home-Assistant-Thermostatkarte konnte nicht geladen werden.",
@@ -756,6 +771,13 @@ class SolarHeatingTileCard extends HTMLElement {
     const deltaOverride =
       auxiliaryActive &&
       attributes.temperature_difference_override_active === true;
+    const overheatLockout = attributes.overheat_lockout_active === true;
+    this._auxiliaryIndicator
+      .querySelector("ha-icon")
+      .setAttribute(
+        "icon",
+        overheatLockout ? "mdi:thermometer-alert" : "mdi:radiator"
+      );
 
     this._setIndicator(
       this._solarIndicator,
@@ -770,22 +792,28 @@ class SolarHeatingTileCard extends HTMLElement {
             : text.notAvailable
       }`
     );
-    this._setIndicator(
-      this._auxiliaryIndicator,
-      !auxiliaryActive
+    const auxiliaryColor = overheatLockout
+      ? "var(--warning-color, #f9a825)"
+      : !auxiliaryActive
         ? "var(--disabled-text-color, var(--secondary-text-color))"
         : deltaOverride
           ? "var(--error-color, #db4437)"
-          : "var(--warning-color, #f9a825)",
-      `${text.auxiliary}: ${
-        !auxiliaryConfigured
-          ? text.noAuxiliary
-          : !auxiliaryActive
-            ? text.inactive
-            : deltaOverride
-              ? text.activeDelta
-              : text.active
-      }`
+          : "var(--warning-color, #f9a825)";
+    const auxiliaryLabel = overheatLockout
+      ? text.overheatLockout
+      : `${text.auxiliary}: ${
+          !auxiliaryConfigured
+            ? text.noAuxiliary
+            : !auxiliaryActive
+              ? text.inactive
+              : deltaOverride
+                ? text.activeDelta
+                : text.active
+        }`;
+    this._setIndicator(
+      this._auxiliaryIndicator,
+      auxiliaryColor,
+      auxiliaryLabel
     );
     this._indicators.hidden = false;
   }

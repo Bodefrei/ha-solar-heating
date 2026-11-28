@@ -15,6 +15,7 @@ from .const import (
     CONF_AUXILIARY_SWITCHES,
     CONF_CLIMATE_ENTITIES,
     CONF_NAME,
+    CONF_OVERHEAT_PROTECTION,
     CONF_SOLAR_ENTITY,
     CONF_SOLAR_THRESHOLD,
     CONF_SOLAR_THRESHOLD_BELOW,
@@ -75,6 +76,9 @@ class SolarHeatingConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         mode="box",
                         unit_of_measurement=UnitOfTemperature.CELSIUS,
                     )
+                ),
+                vol.Optional(CONF_OVERHEAT_PROTECTION, default=False): (
+                    selector.BooleanSelector()
                 ),
             }
         )
@@ -197,6 +201,10 @@ class SolarHeatingOptionsFlow(config_entries.OptionsFlow):
                     unit_of_measurement=UnitOfTemperature.CELSIUS,
                 )
             ),
+            vol.Optional(
+                CONF_OVERHEAT_PROTECTION,
+                default=data.get(CONF_OVERHEAT_PROTECTION, False),
+            ): selector.BooleanSelector(),
         }
         return vol.Schema(schema)
 
