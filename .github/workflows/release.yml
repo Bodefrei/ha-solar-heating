@@ -2,8 +2,7 @@ name: Release
 
 on:
   push:
-    branches:
-      - dev
+    branches-ignore:
       - main
 
 concurrency:
@@ -13,7 +12,6 @@ concurrency:
 jobs:
   prepare:
     if: >-
-      github.ref == 'refs/heads/dev' &&
       github.actor != 'github-actions[bot]' &&
       !startsWith(github.event.head_commit.message || '', 'chore(release-preparation):')
     runs-on: ubuntu-latest
@@ -27,10 +25,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Fetch current main, dev, and tags
+      - name: Fetch current main and feature branch
         run: |
           git fetch origin --tags
-          git checkout --detach origin/dev
+          git fetch origin "refs/heads/${GITHUB_REF_NAME}:refs/remotes/origin/${GITHUB_REF_NAME}"
+          git checkout --detach "origin/${GITHUB_REF_NAME}"
 
       - name: Install GitHub Copilot CLI
         run: npm install --global @github/copilot@latest
@@ -39,9 +38,9 @@ jobs:
         id: prepare
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
-        run: python .github/scripts/release_automation.py prepare-dev
+        run: python .github/scripts/release_automation.py prepare-branch
 
-      - name: Commit changed version and release notes to dev
+      - name: Commit changed version and release notes to the feature branch
         if: steps.prepare.outputs.proposal == 'true'
         env:
           PROPOSED_VERSION: ${{ steps.prepare.outputs.version }}
@@ -53,10 +52,10 @@ jobs:
           else
             git add custom_components/solar_heating/manifest.json CHANGELOG.md README.md
             git commit -m "chore(release-preparation): v${PROPOSED_VERSION}"
-            git push origin HEAD:refs/heads/dev
+            git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
           fi
 
-      - name: Create or refresh the dev-to-main pull request
+      - name: Create or refresh the feature-to-main pull request
         if: steps.prepare.outputs.proposal == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,6 +94,8 @@ jobs:
             echo "main advanced before the release tag could be pushed." >&2
             exit 1
           fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "${RELEASE_TAG}" -m "Release ${RELEASE_TAG}"
           git push origin "refs/tags/${RELEASE_TAG}"
 
@@ -111,8 +112,3 @@ jobs:
             gh release create "${RELEASE_TAG}" --verify-tag --title "${RELEASE_TAG}" --notes-file "${NOTES_PATH}"
           fi
 
-      - name: Merge the released main history into dev
-        if: steps.prepare.outputs.publish == 'true'
-        env:
-          RELEASE_TAG: ${{ steps.prepare.outputs.tag }}
-        run: python .github/scripts/release_automation.py sync-dev
