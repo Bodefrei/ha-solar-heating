@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.1]
+
+- Updated the integration documentation.
+
 ## [0.4.0]
 
 - Added optional overheat protection with hysteresis

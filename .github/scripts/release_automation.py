@@ -1,4 +1,4 @@
-"""Prepare development releases and publish the version merged into main."""
+"""Prepare feature releases and publish the version merged into main."""
 
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ CHANGELOG = ROOT / "CHANGELOG.md"
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 BUMP_NAMES = {"major", "minor", "patch"}
 PREPARATION_COMMIT = "chore(release-preparation):"
-RELEASE_SYNC_COMMIT = "chore(release-sync):"
 LEGACY_BRANCH_PREFIX = "automation/solar-heating-release-"
 
 
@@ -125,17 +124,6 @@ def latest_tag() -> tuple[tuple[int, int, int], str] | None:
     return tags[-1] if tags else None
 
 
-def release_boundary(history: list[str], expected_subject: str) -> str | None:
-    """Find the dev commit that was included in the latest squash release."""
-    for line in history:
-        if "\t" not in line:
-            continue
-        commit, subject = line.split("\t", 1)
-        if subject == expected_subject:
-            return commit
-    return None
-
-
 def verify_main_baseline(main_version: str) -> tuple[tuple[int, int, int], str] | None:
     """Ensure the latest tag agrees with main before calculating another bump."""
     current = parse_version(main_version)
@@ -156,27 +144,12 @@ def verify_main_baseline(main_version: str) -> tuple[tuple[int, int, int], str] 
 
 
 def release_history(
-    latest: tuple[tuple[int, int, int], str] | None,
+    branch: str,
 ) -> tuple[list[str], str]:
-    """Get unreleased changes while excluding squash-merged and sync history."""
-    if latest:
-        if not is_ancestor("origin/main", "origin/dev"):
-            raise RuntimeError(
-                "dev does not contain the latest main release. Complete or resolve "
-                "the main-to-dev sync before preparing another release."
-            )
-        release_version = latest[1][1:]
-        expected_subject = f"{PREPARATION_COMMIT} v{release_version}"
-        history = git("log", "--format=%H%x09%s", "origin/dev").splitlines()
-        boundary = release_boundary(history, expected_subject)
-        if boundary is None:
-            raise RuntimeError(
-                f"Cannot find the dev preparation commit for latest release "
-                f"{latest[1]}."
-            )
-        revisions = [f"{boundary}..origin/dev", "--not", "origin/main"]
-    else:
-        revisions = ["origin/main..origin/dev"]
+    """Get changes unique to a feature branch for release notes."""
+    if branch == "main":
+        raise RuntimeError("A feature branch is required to prepare a release.")
+    revisions = [f"origin/main..origin/{branch}"]
     subjects = git(
         "log", "--no-merges", "-n", "50", "--format=%s", *revisions
     ).splitlines()
@@ -186,7 +159,7 @@ def release_history(
     subjects = [
         subject
         for subject in subjects
-        if not subject.startswith((PREPARATION_COMMIT, RELEASE_SYNC_COMMIT))
+        if not subject.startswith(PREPARATION_COMMIT)
     ]
     areas: dict[str, int] = {}
     for path in paths:
@@ -335,17 +308,21 @@ def changelog_notes(changelog: str, version: str) -> str:
         ) from err
 
 
-def prepare_dev() -> None:
-    """Recompute dev's version and release notes from main on every human push."""
-    if git("rev-parse", "HEAD") != git("rev-parse", "origin/dev"):
-        raise RuntimeError("Checked out commit is not the latest dev tip.")
+def prepare_branch() -> None:
+    """Recompute a feature branch's version and release notes from main."""
+    branch = os.environ.get("GITHUB_REF_NAME", "").strip()
+    if not branch or branch == "main":
+        raise RuntimeError("GITHUB_REF_NAME must identify a feature branch.")
+    branch_ref = f"origin/{branch}"
+    if git("rev-parse", "HEAD") != git("rev-parse", branch_ref):
+        raise RuntimeError("Checked out commit is not the latest feature branch tip.")
     main_sha = git("rev-parse", "origin/main")
-    dev_sha = git("rev-parse", "origin/dev")
+    branch_sha = git("rev-parse", branch_ref)
     main_manifest = manifest_at("origin/main")
     base_version = main_manifest.get("version")
     base = parse_version(base_version)
-    latest = verify_main_baseline(base_version)
-    subjects, areas = release_history(latest)
+    verify_main_baseline(base_version)
+    subjects, areas = release_history(branch)
     if not subjects:
         print("No unreleased human changes; no release PR update is needed.")
         write_output("proposal", "false")
@@ -362,9 +339,9 @@ def prepare_dev() -> None:
     git("fetch", "origin", "--tags")
     if (
         git("rev-parse", "origin/main") != main_sha
-        or git("rev-parse", "origin/dev") != dev_sha
+        or git("rev-parse", branch_ref) != branch_sha
     ):
-        raise RuntimeError("main or dev advanced during preparation; retry the workflow.")
+        raise RuntimeError("main or the feature branch advanced during preparation; retry the workflow.")
 
     main_manifest["version"] = version
     MANIFEST.write_text(
@@ -422,7 +399,7 @@ def is_automated_release_proposal(
 
 
 def sync_pull_request() -> None:
-    """Create or refresh the sole dev-to-main PR and close legacy candidates."""
+    """Create or refresh the feature-to-main PR and close legacy candidates."""
     result = subprocess.run(
         [
             "gh",
@@ -450,29 +427,34 @@ def sync_pull_request() -> None:
     local_prs = [
         pr for pr in pull_requests if is_same_repository_pr(pr, repository)
     ]
-    dev_prs = [pr for pr in local_prs if pr.get("headRefName") == "dev"]
-    if len(dev_prs) > 1:
-        raise RuntimeError("More than one open PR already exists from dev to main.")
+    branch = os.environ.get("GITHUB_REF_NAME", "").strip()
+    if not branch or branch == "main":
+        raise RuntimeError("GITHUB_REF_NAME must identify a feature branch.")
+    branch_prs = [pr for pr in local_prs if pr.get("headRefName") == branch]
+    if len(branch_prs) > 1:
+        raise RuntimeError(
+            f"More than one open PR already exists from {branch} to main."
+        )
 
     version = os.environ["PROPOSED_VERSION"]
     body_path = os.environ["PROPOSAL_BODY"]
     title = f"Prepare Solar Heating v{version}"
-    if dev_prs:
+    if branch_prs:
         subprocess.run(
-            ["gh", "pr", "edit", str(dev_prs[0]["number"]), "--title", title,
+            ["gh", "pr", "edit", str(branch_prs[0]["number"]), "--title", title,
              "--body-file", body_path],
             cwd=ROOT,
             check=True,
         )
-        print(f"Updated dev-to-main PR #{dev_prs[0]['number']}.")
+        print(f"Updated {branch}-to-main PR #{branch_prs[0]['number']}.")
     else:
         subprocess.run(
-            ["gh", "pr", "create", "--base", "main", "--head", "dev",
+            ["gh", "pr", "create", "--base", "main", "--head", branch,
              "--title", title, "--body-file", body_path],
             cwd=ROOT,
             check=True,
         )
-        print("Created the dev-to-main release PR.")
+        print(f"Created the {branch}-to-main release PR.")
 
     for pull_request in local_prs:
         if not is_automated_release_proposal(pull_request, repository):
@@ -481,71 +463,12 @@ def sync_pull_request() -> None:
             [
                 "gh", "pr", "close", str(pull_request["number"]),
                 "--delete-branch", "--comment",
-                "Replaced by the single release PR from dev to main.",
+                "Replaced by the current feature release PR.",
             ],
             cwd=ROOT,
             check=True,
         )
         print(f"Closed legacy release proposal #{pull_request['number']}.")
-
-
-def sync_dev_with_main() -> None:
-    """Merge released main into dev and push only with fast-forward safety."""
-    release_tag = os.environ.get("RELEASE_TAG", "")
-    if not release_tag.startswith("v"):
-        raise ValueError("RELEASE_TAG must be a validated version tag.")
-    parse_version(release_tag[1:])
-
-    git(
-        "fetch",
-        "origin",
-        "refs/heads/main:refs/remotes/origin/main",
-        "refs/heads/dev:refs/remotes/origin/dev",
-    )
-    git("checkout", "-B", "dev", "origin/dev")
-    main_sha = git("rev-parse", "origin/main")
-    dev_sha = git("rev-parse", "origin/dev")
-    if is_ancestor(main_sha, dev_sha):
-        print("dev already contains the released main history.")
-        return
-
-    git("config", "user.name", "github-actions[bot]")
-    git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
-    merge = subprocess.run(
-        [
-            "git",
-            "merge",
-            "--no-ff",
-            "-m",
-            f"{RELEASE_SYNC_COMMIT} {release_tag}",
-            "origin/main",
-        ],
-        cwd=ROOT,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    if merge.returncode:
-        subprocess.run(["git", "merge", "--abort"], cwd=ROOT, check=False)
-        details = merge.stderr.strip() or merge.stdout.strip()
-        raise RuntimeError(
-            "Could not merge released main into dev; no dev update was pushed. "
-            f"Resolve the conflict and rerun. {details}"
-        )
-
-    git(
-        "fetch",
-        "origin",
-        "refs/heads/main:refs/remotes/origin/main",
-        "refs/heads/dev:refs/remotes/origin/dev",
-    )
-    if git("rev-parse", "origin/main") != main_sha:
-        raise RuntimeError("main advanced during dev synchronization; retry the workflow.")
-    if git("rev-parse", "origin/dev") != dev_sha:
-        raise RuntimeError("dev advanced during synchronization; retry the workflow.")
-
-    git("push", "origin", "HEAD:refs/heads/dev")
-    print(f"Merged released main ({release_tag}) into dev without rewriting history.")
 
 
 def prepare_publication() -> None:
@@ -606,19 +529,17 @@ def prepare_publication() -> None:
 
 def main() -> None:
     """Run one release automation operation."""
-    commands = {"prepare-dev", "sync-pr", "publish-main", "sync-dev"}
+    commands = {"prepare-branch", "sync-pr", "publish-main"}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         raise ValueError(
-            "Usage: release_automation.py prepare-dev|sync-pr|publish-main|sync-dev"
+            "Usage: release_automation.py prepare-branch|sync-pr|publish-main"
         )
-    if sys.argv[1] == "prepare-dev":
-        prepare_dev()
+    if sys.argv[1] == "prepare-branch":
+        prepare_branch()
     elif sys.argv[1] == "sync-pr":
         sync_pull_request()
-    elif sys.argv[1] == "publish-main":
-        prepare_publication()
     else:
-        sync_dev_with_main()
+        prepare_publication()
 
 
 if __name__ == "__main__":
