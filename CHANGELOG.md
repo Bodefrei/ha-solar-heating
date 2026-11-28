@@ -2,8 +2,9 @@
 
 ## [0.4.0]
 
-- Added optional protection to prevent overheating
-- Added hysteresis to solar availability thresholds
+- Added optional overheat protection with hysteresis
+- Added solar availability thresholds with hysteresis
+- Updated HACS installation guidance and integration badges
 
 ## [0.3.0]
 
