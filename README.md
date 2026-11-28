@@ -1,5 +1,8 @@
 # Solar Heating
 
+<!-- solar-heating-version -->
+**Integration version:** `0.2.0`
+
 A Home Assistant custom integration for combining climate entities and auxiliary heating devices into one controllable heating setup.
 
 > **Development status:** The integration can create a combined heating entity and control selected radiator thermostats and auxiliary switches. It is an initial implementation and has not yet been validated in a live Home Assistant installation.
