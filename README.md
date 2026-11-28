@@ -1,7 +1,7 @@
 # Solar Heating
 
 <!-- solar-heating-version -->
-**Integration version:** `0.4.1`
+**Integration version:** `1.0.0`
 
 A Home Assistant custom integration for combining climate entities and auxiliary heating devices into one controllable heating setup.
 
@@ -36,9 +36,9 @@ After installation, add **Solar Heating** from **Settings → Devices & services
 
 The integration automatically loads its custom cards in Home Assistant's frontend. After setting up the integration, reload the dashboard and choose either **Solar Heating Thermostat** or **Solar Heating Tile** from the card picker. Both variants are suggested when selecting a combined Solar Heating climate entity, and each suggestion selects that entity automatically. Both variants share a visual editor where you can select the climate entity and optionally set a card title; the entity selector is restricted to climate entities.
 
-**Solar Heating Thermostat** uses Home Assistant's native thermostat card for the temperature dial, current temperature, heating/idle status, and target controls. The selected heating preset, solar availability, and auxiliary-heater status appear as colored icons inside the dial.
+**Solar Heating Thermostat** uses Home Assistant's native thermostat card for the temperature dial, current temperature, heating/idle status, and target controls. Three fixed icons show the selected heating mode, solar availability, and auxiliary-heater status inside the dial.
 
-**Solar Heating Tile** is a compact alternative based on Home Assistant's native Tile card. It shows the selected preset, solar-availability, and auxiliary-heater status icons side by side to the right of the title/state, and uses the built-in target-temperature buttons along the bottom of the tile.
+**Solar Heating Tile** is a compact alternative based on Home Assistant's native Tile card. It shows the same three fixed status icons side by side to the right of the title/state, and uses the built-in target-temperature buttons along the bottom of the tile.
 
 Manual YAML configuration is also supported; use the actual combined climate entity ID created for your heating group:
 
@@ -54,7 +54,13 @@ type: custom:solar-heating-tile
 entity: climate.solar_heating
 ```
 
-An optional `name` overrides either card's title. Existing YAML configurations for `custom:solar-heating-card` containing `size: compact`, `size: normal`, or `size: large` remain valid; the legacy option is ignored, and the large thermostat card's behavior is unchanged. For both variants, the preset icon is gray for **Radiators only**, green for **Solar assisted**, and blue for **All heaters**. The solar icon is gold when solar is available and gray otherwise or when unconfigured. The auxiliary-heater icon is gray when off, gold when active for another reason, and red when the temperature-difference override is the current reason. During an active overheat lockout, it changes to an amber thermometer warning and its tooltip/accessibility label identifies the lockout. Localized tooltips and accessible labels are provided in English and German.
+An optional `name` overrides either card's title. Existing YAML configurations for `custom:solar-heating-card` containing `size: compact`, `size: normal`, or `size: large` remain valid; the legacy option is ignored, and the large thermostat card's behavior is unchanged. Both variants use the same symbols and color meanings:
+
+- **Thermostat** (`mdi:thermostat`) shows the heating mode: gray for **Radiators only**, green for **Solar assisted**, and purple for **All heaters**.
+- **Sun** (`mdi:white-balance-sunny`) shows solar availability: yellow when available, gray when unavailable or unconfigured.
+- **Radiator** (`mdi:radiator`) shows auxiliary heating: gray when off or unconfigured, green when active normally, red when active due to the temperature-difference override, and purple during an overheat lockout.
+
+Localized tooltips and accessible labels identify the exact mode and status in English and German.
 
 The integration serves and registers this module at `/solar_heating/solar-heating-card.js`; no separate card download, dashboard resource entry, or frontend build is required.
 
