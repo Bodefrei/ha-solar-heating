@@ -2,8 +2,6 @@ name: Release
 
 on:
   push:
-    branches-ignore:
-      - main
 
 concurrency:
   group: solar-heating-release-flow
@@ -12,6 +10,7 @@ concurrency:
 jobs:
   prepare:
     if: >-
+      github.ref != 'refs/heads/main' &&
       github.actor != 'github-actions[bot]' &&
       !startsWith(github.event.head_commit.message || '', 'chore(release-preparation):')
     runs-on: ubuntu-latest
