@@ -3,70 +3,116 @@ name: Release
 on:
   push:
     branches:
+      - dev
       - main
-  workflow_dispatch:
-    inputs:
-      bump:
-        description: "Override Copilot's SemVer recommendation"
-        required: true
-        default: auto
-        type: choice
-        options:
-          - auto
-          - patch
-          - minor
-          - major
 
 concurrency:
-  group: solar-heating-release-main
+  group: solar-heating-release-flow
   cancel-in-progress: false
 
 jobs:
-  release:
+  prepare:
     if: >-
-      github.ref == 'refs/heads/main' &&
-      !startsWith(github.event.head_commit.message || '', 'chore(release):')
+      github.ref == 'refs/heads/dev' &&
+      github.actor != 'github-actions[bot]' &&
+      !startsWith(github.event.head_commit.message || '', 'chore(release-preparation):')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
+      pull-requests: write
     steps:
-      - name: Check out the latest main commit and tags
+      - name: Check out repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Update local main to the remote tip
+      - name: Fetch current main, dev, and tags
         run: |
-          git fetch origin main --tags
-          git checkout --detach origin/main
+          git fetch origin --tags
+          git checkout --detach origin/dev
 
       - name: Install GitHub Copilot CLI
         run: npm install --global @github/copilot@latest
 
-      - name: Prepare release version and notes
+      - name: Prepare version and release notes from main
         id: prepare
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
-          BUMP_OVERRIDE: ${{ inputs.bump || 'auto' }}
-        run: python .github/scripts/prepare_release.py
+        run: python .github/scripts/release_automation.py prepare-dev
 
-      - name: Commit version and push matching tag
-        if: steps.prepare.outputs.release == 'true'
+      - name: Commit changed version and release notes to dev
+        if: steps.prepare.outputs.proposal == 'true'
         env:
-          RELEASE_TAG: ${{ steps.prepare.outputs.tag }}
+          PROPOSED_VERSION: ${{ steps.prepare.outputs.version }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add custom_components/solar_heating/manifest.json
-          git commit -m "chore(release): ${RELEASE_TAG}"
-          git tag -a "${RELEASE_TAG}" -m "Release ${RELEASE_TAG}"
-          git push --atomic origin HEAD:refs/heads/main "refs/tags/${RELEASE_TAG}"
+          if git diff --quiet -- custom_components/solar_heating/manifest.json CHANGELOG.md README.md; then
+            echo "Version and release notes are already current."
+          else
+            git add custom_components/solar_heating/manifest.json CHANGELOG.md README.md
+            git commit -m "chore(release-preparation): v${PROPOSED_VERSION}"
+            git push origin HEAD:refs/heads/dev
+          fi
 
-      - name: Publish GitHub Release
-        if: steps.prepare.outputs.release == 'true'
+      - name: Create or refresh the dev-to-main pull request
+        if: steps.prepare.outputs.proposal == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROPOSED_VERSION: ${{ steps.prepare.outputs.version }}
+          PROPOSAL_BODY: ${{ steps.prepare.outputs.proposal_body }}
+        run: python .github/scripts/release_automation.py sync-pr
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check out the latest main commit and tags
+        run: |
+          git fetch origin main --tags
+          git checkout --detach origin/main
+
+      - name: Prepare publication from the merged version and changelog
+        id: prepare
+        run: python .github/scripts/release_automation.py publish-main
+
+      - name: Push the release tag
+        if: steps.prepare.outputs.publish == 'true' && steps.prepare.outputs.tag_exists != 'true'
+        env:
+          RELEASE_TAG: ${{ steps.prepare.outputs.tag }}
+        run: |
+          git fetch origin main
+          if [ "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)" ]; then
+            echo "main advanced before the release tag could be pushed." >&2
+            exit 1
+          fi
+          git tag -a "${RELEASE_TAG}" -m "Release ${RELEASE_TAG}"
+          git push origin "refs/tags/${RELEASE_TAG}"
+
+      - name: Create or refresh the GitHub Release
+        if: steps.prepare.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.prepare.outputs.tag }}
           NOTES_PATH: ${{ steps.prepare.outputs.notes_path }}
-        run: gh release create "${RELEASE_TAG}" --verify-tag --title "${RELEASE_TAG}" --notes-file "${NOTES_PATH}"
+        run: |
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release edit "${RELEASE_TAG}" --title "${RELEASE_TAG}" --notes-file "${NOTES_PATH}"
+          else
+            gh release create "${RELEASE_TAG}" --verify-tag --title "${RELEASE_TAG}" --notes-file "${NOTES_PATH}"
+          fi
+
+      - name: Merge the released main history into dev
+        if: steps.prepare.outputs.publish == 'true'
+        env:
+          RELEASE_TAG: ${{ steps.prepare.outputs.tag }}
+        run: python .github/scripts/release_automation.py sync-dev
