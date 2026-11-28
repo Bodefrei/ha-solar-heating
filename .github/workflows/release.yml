@@ -1,107 +1,72 @@
 name: Release
 
 on:
-  pull_request:
-    types:
-      - closed
+  push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Override Copilot's SemVer recommendation"
+        required: true
+        default: auto
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
 
 concurrency:
-  group: solar-heating-main-release
+  group: solar-heating-release-main
   cancel-in-progress: false
 
 jobs:
   release:
     if: >-
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.base.ref == 'main' &&
-      github.event.pull_request.user.login == 'github-actions[bot]' &&
-      startsWith(github.event.pull_request.head.ref, 'automation/solar-heating-release-')
+      github.ref == 'refs/heads/main' &&
+      !startsWith(github.event.head_commit.message || '', 'chore(release):')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
     steps:
-      - name: Check out current main
+      - name: Check out the latest main commit and tags
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Update checkout to main and tags
+      - name: Update local main to the remote tip
         run: |
-          git fetch origin --tags
+          git fetch origin main --tags
           git checkout --detach origin/main
 
-      - name: Prepare accepted version and notes
+      - name: Install GitHub Copilot CLI
+        run: npm install --global @github/copilot@latest
+
+      - name: Prepare release version and notes
         id: prepare
         env:
-          RELEASE_PR_BODY: ${{ github.event.pull_request.body }}
-        run: python .github/scripts/release_automation.py publication
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          BUMP_OVERRIDE: ${{ inputs.bump || 'auto' }}
+        run: python .github/scripts/prepare_release.py
 
-      - name: Create and push matching version tag
-        if: steps.prepare.outputs.needs_tag == 'true'
+      - name: Commit version and push matching tag
+        if: steps.prepare.outputs.release == 'true'
         env:
           RELEASE_TAG: ${{ steps.prepare.outputs.tag }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add custom_components/solar_heating/manifest.json
+          git commit -m "chore(release): ${RELEASE_TAG}"
           git tag -a "${RELEASE_TAG}" -m "Release ${RELEASE_TAG}"
-          git push origin "refs/tags/${RELEASE_TAG}"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/${RELEASE_TAG}"
 
       - name: Publish GitHub Release
-        if: steps.prepare.outputs.publish == 'true'
+        if: steps.prepare.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.prepare.outputs.tag }}
           NOTES_PATH: ${{ steps.prepare.outputs.notes_path }}
-        run: |
-          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
-            echo "GitHub Release ${RELEASE_TAG} already exists."
-          else
-            gh release create "${RELEASE_TAG}" \
-              --verify-tag \
-              --title "${RELEASE_TAG}" \
-              --notes-file "${NOTES_PATH}"
-          fi
-
-  synchronize-dev:
-    needs: release
-    if: needs.release.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      actions: write
-      contents: write
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Merge released main state into dev
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          pushed=false
-          for attempt in 1 2 3; do
-            git fetch origin --tags
-            git checkout -B dev origin/dev
-            git merge --no-ff --no-edit \
-              -m "chore(release-sync): synchronize accepted release state into dev" \
-              origin/main
-            if git push origin HEAD:refs/heads/dev; then
-              pushed=true
-              break
-            fi
-            echo "dev advanced during sync attempt ${attempt}; retrying."
-          done
-          if [ "${pushed}" != true ]; then
-            echo "Could not safely synchronize main into dev after three attempts." >&2
-            exit 1
-          fi
-
-      - name: Refresh a proposal for any remaining dev changes
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run release-proposal.yml --ref dev -f bump=auto
+        run: gh release create "${RELEASE_TAG}" --verify-tag --title "${RELEASE_TAG}" --notes-file "${NOTES_PATH}"
