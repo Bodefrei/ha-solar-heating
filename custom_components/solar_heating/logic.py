@@ -65,6 +65,52 @@ def solar_threshold_reached(
     return value < threshold if activate_below else value >= threshold
 
 
+def resolve_solar_thresholds(
+    threshold_on: float | None,
+    threshold_off: float | None,
+    legacy_threshold: float | None,
+) -> tuple[float | None, float | None]:
+    """Use the old single threshold for both edges when newer values are absent."""
+    if threshold_on is None:
+        threshold_on = legacy_threshold
+    if threshold_off is None:
+        threshold_off = legacy_threshold
+    return threshold_on, threshold_off
+
+
+def solar_hysteresis_state(
+    value: float,
+    threshold_on: float | None,
+    threshold_off: float | None,
+    activate_below: bool,
+    current_state: bool | None,
+) -> bool:
+    """Apply directional hysteresis, initializing at the turn-on threshold."""
+    if threshold_on is None or threshold_off is None or not math.isfinite(value):
+        return False
+    if activate_below:
+        threshold = threshold_off if current_state else threshold_on
+        return value < threshold
+    if current_state:
+        # Preserve the original single-threshold comparison when no deadband
+        # was configured; distinct thresholds turn off at the off boundary.
+        if threshold_on == threshold_off:
+            return value >= threshold_off
+        return value > threshold_off
+    return value >= threshold_on
+
+
+def solar_thresholds_in_order(
+    threshold_on: float, threshold_off: float, activate_below: bool
+) -> bool:
+    """Check that the turn-off threshold is on the correct side of turn-on."""
+    return (
+        threshold_off >= threshold_on
+        if activate_below
+        else threshold_off <= threshold_on
+    )
+
+
 def should_heat_auxiliary(
     preset: str,
     *,

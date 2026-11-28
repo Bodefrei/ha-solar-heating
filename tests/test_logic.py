@@ -10,7 +10,10 @@ from custom_components.solar_heating.const import (
 )
 from custom_components.solar_heating.logic import (
     average_temperature,
+    resolve_solar_thresholds,
+    solar_hysteresis_state,
     solar_threshold_reached,
+    solar_thresholds_in_order,
     should_heat_auxiliary,
     temperature_difference_reached,
     temperature_difference_override_active,
@@ -75,6 +78,46 @@ class HeatingLogicTests(unittest.TestCase):
         self.assertTrue(solar_threshold_reached(79.0, 80.0, activate_below=True))
         self.assertFalse(solar_threshold_reached(80.0, 80.0, activate_below=True))
         self.assertFalse(solar_threshold_reached(79.0, None, activate_below=True))
+
+    def test_solar_hysteresis_retains_state_between_thresholds(self) -> None:
+        # At/above: turn on at 80, turn off at or below 70.
+        self.assertFalse(solar_hysteresis_state(75, 80, 70, False, None))
+        self.assertTrue(solar_hysteresis_state(80, 80, 70, False, False))
+        self.assertTrue(solar_hysteresis_state(75, 80, 70, False, True))
+        self.assertFalse(solar_hysteresis_state(70, 80, 70, False, True))
+        self.assertFalse(solar_hysteresis_state(69, 80, 70, False, True))
+
+        # Below: turn on below 20, turn off at or above 30.
+        self.assertFalse(solar_hysteresis_state(25, 20, 30, True, None))
+        self.assertFalse(solar_hysteresis_state(20, 20, 30, True, False))
+        self.assertTrue(solar_hysteresis_state(19, 20, 30, True, False))
+        self.assertTrue(solar_hysteresis_state(25, 20, 30, True, True))
+        self.assertFalse(solar_hysteresis_state(30, 20, 30, True, True))
+
+    def test_solar_hysteresis_exact_off_boundaries(self) -> None:
+        # 1500 W on, 1200 W off: an active at/above signal turns off at 1200.
+        self.assertTrue(solar_hysteresis_state(1500, 1500, 1200, False, False))
+        self.assertTrue(solar_hysteresis_state(1201, 1500, 1200, False, True))
+        self.assertFalse(solar_hysteresis_state(1200, 1500, 1200, False, True))
+
+    def test_equal_legacy_threshold_keeps_at_or_above_equality_behavior(self) -> None:
+        # Old single-threshold mode was available at equality in at/above mode.
+        self.assertTrue(solar_hysteresis_state(80, 80, 80, False, True))
+        self.assertTrue(solar_hysteresis_state(80, 80, 80, False, False))
+        self.assertFalse(solar_hysteresis_state(80, 80, 80, True, True))
+
+    def test_legacy_solar_threshold_is_used_for_both_edges(self) -> None:
+        self.assertEqual(resolve_solar_thresholds(None, None, 80), (80, 80))
+        self.assertEqual(resolve_solar_thresholds(90, None, 80), (90, 80))
+        self.assertEqual(resolve_solar_thresholds(None, 70, 80), (80, 70))
+
+    def test_solar_threshold_order_matches_activation_direction(self) -> None:
+        self.assertTrue(solar_thresholds_in_order(80, 70, False))
+        self.assertFalse(solar_thresholds_in_order(80, 90, False))
+        self.assertTrue(solar_thresholds_in_order(20, 30, True))
+        self.assertFalse(solar_thresholds_in_order(20, 10, True))
+        self.assertTrue(solar_thresholds_in_order(80, 80, False))
+        self.assertTrue(solar_thresholds_in_order(80, 80, True))
 
     def test_radiators_only_never_turns_on_auxiliary_heating(self) -> None:
         self.assertFalse(

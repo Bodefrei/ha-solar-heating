@@ -23,21 +23,24 @@
       },
       "solar_threshold": {
         "title": "Configure solar threshold",
-        "description": "Set the threshold for the selected numeric solar sensor.",
+        "description": "Set turn-on and turn-off thresholds for the selected numeric solar sensor.",
         "data": {
-          "solar_threshold": "Solar power threshold",
-          "solar_threshold_below": "Activate solar availability below the threshold"
+          "solar_threshold_on": "Solar availability turn-on threshold",
+          "solar_threshold_off": "Solar availability turn-off threshold",
+          "solar_threshold_below": "Activate solar availability below the turn-on threshold"
         },
         "data_description": {
-          "solar_threshold": "Required for a power sensor. Uses the same unit as the selected sensor.",
-          "solar_threshold_below": "When enabled, solar is available below the threshold. Otherwise it is available at or above the threshold."
+          "solar_threshold_on": "Solar availability switches on at this threshold. Uses the same unit as the selected sensor.",
+          "solar_threshold_off": "Solar availability switches off at this threshold. Keep the off threshold at or below the on threshold for at/above mode, or at or above it for below mode.",
+          "solar_threshold_below": "When enabled, solar switches on below the on threshold and off at or above the off threshold. Otherwise it switches on at or above the on threshold and off below the off threshold."
         }
       }
     },
     "error": {
       "select_thermostat": "Select at least one radiator thermostat.",
       "unsupported_thermostat": "Each thermostat must support heating and expose the hvac_action attribute.",
-      "solar_threshold_required": "Enter a non-negative threshold for the selected power sensor."
+      "solar_threshold_required": "Enter non-negative on and off thresholds for the selected power sensor.",
+      "solar_threshold_order": "Order the thresholds so the turn-off threshold is no higher than the turn-on threshold for at/above mode, and no lower for below mode."
     },
     "abort": {
       "already_configured": "A heating group with this name is already configured."
@@ -58,14 +61,16 @@
       },
       "solar_threshold": {
         "title": "Configure solar threshold",
-        "description": "Set the threshold for the selected numeric solar sensor.",
+        "description": "Set turn-on and turn-off thresholds for the selected numeric solar sensor.",
         "data": {
-          "solar_threshold": "Solar power threshold",
-          "solar_threshold_below": "Activate solar availability below the threshold"
+          "solar_threshold_on": "Solar availability turn-on threshold",
+          "solar_threshold_off": "Solar availability turn-off threshold",
+          "solar_threshold_below": "Activate solar availability below the turn-on threshold"
         },
         "data_description": {
-          "solar_threshold": "Required for a power sensor. Uses the same unit as the selected sensor.",
-          "solar_threshold_below": "When enabled, solar is available below the threshold. Otherwise it is available at or above the threshold."
+          "solar_threshold_on": "Solar availability switches on at this threshold. Uses the same unit as the selected sensor.",
+          "solar_threshold_off": "Solar availability switches off at this threshold. Keep the off threshold at or below the on threshold for at/above mode, or at or above it for below mode.",
+          "solar_threshold_below": "When enabled, solar switches on below the on threshold and off at or above the off threshold. Otherwise it switches on at or above the on threshold and off below the off threshold."
         }
       }
     },
@@ -73,7 +78,8 @@
       "name_required": "Enter a name for this heating group.",
       "select_thermostat": "Select at least one radiator thermostat.",
       "unsupported_thermostat": "Each thermostat must support heating and expose the hvac_action attribute.",
-      "solar_threshold_required": "Enter a non-negative threshold for the selected power sensor."
+      "solar_threshold_required": "Enter non-negative on and off thresholds for the selected power sensor.",
+      "solar_threshold_order": "Order the thresholds so the turn-off threshold is no higher than the turn-on threshold for at/above mode, and no lower for below mode."
     }
   },
   "entity": {

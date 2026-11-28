@@ -27,6 +27,8 @@ from .const import (
     CONF_SOLAR_ENTITY,
     CONF_SOLAR_THRESHOLD,
     CONF_SOLAR_THRESHOLD_BELOW,
+    CONF_SOLAR_THRESHOLD_OFF,
+    CONF_SOLAR_THRESHOLD_ON,
     CONF_TEMPERATURE_DIFFERENCE,
     DOMAIN,
     PRESETS,
@@ -34,7 +36,8 @@ from .const import (
 )
 from .logic import (
     average_temperature,
-    solar_threshold_reached,
+    resolve_solar_thresholds,
+    solar_hysteresis_state,
     should_heat_auxiliary,
     temperature_difference_reached,
     temperature_difference_override_active,
@@ -76,7 +79,14 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
         self._thermostats: list[str] = config[CONF_CLIMATE_ENTITIES]
         self._switches: list[str] = config.get(CONF_AUXILIARY_SWITCHES, [])
         self._solar_entity: str | None = config.get(CONF_SOLAR_ENTITY)
-        self._solar_threshold: float | None = config.get(CONF_SOLAR_THRESHOLD)
+        (
+            self._solar_threshold_on,
+            self._solar_threshold_off,
+        ) = resolve_solar_thresholds(
+            config.get(CONF_SOLAR_THRESHOLD_ON),
+            config.get(CONF_SOLAR_THRESHOLD_OFF),
+            config.get(CONF_SOLAR_THRESHOLD),
+        )
         self._solar_threshold_below: bool = config.get(
             CONF_SOLAR_THRESHOLD_BELOW, False
         )
@@ -85,6 +95,7 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
         )
         self._preset_store = preset_store
         self._preset = PRESET_RADIATORS_ONLY
+        self._solar_available: bool | None = None
         self._requested_target_temperature: float | None = None
         self._requested_hvac_mode: HVACMode | None = None
         self._attr_unique_id = entry.entry_id
@@ -184,6 +195,9 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
         if migrate_preset:
             await self._preset_store.async_save({"preset": self._preset})
         if last_state is not None:
+            restored_solar = last_state.attributes.get("solar_available")
+            if isinstance(restored_solar, bool):
+                self._solar_available = restored_solar
             target = last_state.attributes.get("temperature")
             if (
                 isinstance(target, (int, float))
@@ -338,23 +352,30 @@ class SolarHeatingClimate(RestoreEntity, ClimateEntity):
             )
 
     def _is_solar_available(self) -> bool:
-        """Read a binary solar signal or compare a power sensor with its threshold."""
+        """Read a binary signal or apply hysteresis to a numeric solar sensor."""
         if self._solar_entity is None:
             return False
+        is_numeric_sensor = self._solar_entity.split(".", 1)[0] == "sensor"
         state = self.hass.states.get(self._solar_entity)
         if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            if is_numeric_sensor and self._solar_available is not None:
+                return self._solar_available
             return False
         if self._solar_entity.split(".", 1)[0] in ("binary_sensor", "input_boolean"):
             return state.state == "on"
         try:
             value = float(state.state)
         except ValueError:
+            self._solar_available = False
             return False
-        return solar_threshold_reached(
+        self._solar_available = solar_hysteresis_state(
             value,
-            self._solar_threshold,
+            self._solar_threshold_on,
+            self._solar_threshold_off,
             self._solar_threshold_below,
+            self._solar_available,
         )
+        return self._solar_available
 
     def _available_thermostat_states(self) -> list[State]:
         """Return states for selected thermostats that are currently available."""
