@@ -21,11 +21,15 @@ A Home Assistant custom integration for combining climate entities and auxiliary
 
 Once a release is available, add this repository to HACS as a custom integration:
 
+[![Open Solar Heating in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Bodefrei&repository=ha-solar-heating&category=integration)
+
 1. In Home Assistant, open **HACS** and choose **Integrations**.
 2. Open the custom repositories menu and add `https://github.com/Bodefrei/ha-solar-heating` with category **Integration**.
 3. Install **Solar Heating** and restart Home Assistant.
 
 After installation, add **Solar Heating** from **Settings → Devices & services → Add integration**. Select the climate entities, optional heater switches, and (optionally) a solar signal. Numeric sensors use separate turn-on and turn-off thresholds in the sensor's unit. Choose whether solar availability turns on below the on threshold or at/above it; the off threshold must be ordered in the same direction. Between the thresholds, the previous availability state is retained, including across Home Assistant restarts. An old single-threshold configuration is treated as equal on/off thresholds, preserving its behavior. Binary sensors and input booleans remain simple on/off signals and do not use thresholds. A Home Assistant template binary sensor can be selected as a dynamic solar signal.
+
+[![Add Solar Heating to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=solar_heating)
 
 ### Lovelace cards
 
