@@ -1,7 +1,7 @@
 # Solar Heating
 
 <!-- solar-heating-version -->
-**Integration version:** `0.3.0`
+**Integration version:** `0.4.0`
 
 A Home Assistant custom integration for combining climate entities and auxiliary heating devices into one controllable heating setup.
 
