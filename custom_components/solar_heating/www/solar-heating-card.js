@@ -144,7 +144,7 @@ class SolarHeatingCard extends HTMLElement {
     this._shell.className = "shell";
     this._indicators = document.createElement("div");
     this._indicators.className = "indicators";
-    this._presetIndicator = this._createIndicator("mdi:radiator");
+    this._presetIndicator = this._createIndicator("mdi:thermostat");
     this._solarIndicator = this._createIndicator("mdi:white-balance-sunny");
     this._auxiliaryIndicator = this._createIndicator("mdi:radiator");
     this._indicators.append(
@@ -256,7 +256,6 @@ class SolarHeatingCard extends HTMLElement {
     const preset = text.presets[attributes.preset_mode];
     this._presetIndicator.hidden = !preset;
     if (preset) {
-      this._presetIndicator.querySelector("ha-icon").setAttribute("icon", preset.icon);
       this._setIndicator(this._presetIndicator, preset.color, preset.label);
     }
     const solarConfigured = attributes.solar_availability_configured === true;
@@ -267,17 +266,11 @@ class SolarHeatingCard extends HTMLElement {
       auxiliaryActive &&
       attributes.temperature_difference_override_active === true;
     const overheatLockout = attributes.overheat_lockout_active === true;
-    this._auxiliaryIndicator
-      .querySelector("ha-icon")
-      .setAttribute(
-        "icon",
-        overheatLockout ? "mdi:thermometer-alert" : "mdi:radiator"
-      );
 
     this._setIndicator(
       this._solarIndicator,
       solarAvailable
-        ? "var(--warning-color, #f9a825)"
+        ? "#fdd835"
         : "var(--disabled-text-color, var(--secondary-text-color))",
       `${text.solar}: ${
         !solarConfigured
@@ -288,12 +281,12 @@ class SolarHeatingCard extends HTMLElement {
       }`
     );
     const auxiliaryColor = overheatLockout
-      ? "var(--warning-color, #f9a825)"
+      ? "#8e44ad"
       : !auxiliaryActive
         ? "var(--disabled-text-color, var(--secondary-text-color))"
         : deltaOverride
           ? "var(--error-color, #db4437)"
-          : "var(--warning-color, #f9a825)";
+          : "var(--success-color, #43a047)";
     const auxiliaryLabel = overheatLockout
       ? text.overheatLockout
       : `${text.auxiliary}: ${
@@ -333,18 +326,15 @@ class SolarHeatingCard extends HTMLElement {
       en: {
         presets: {
           radiators_only: {
-            icon: "mdi:radiator",
             color: "var(--disabled-text-color, var(--secondary-text-color))",
             label: "Heating mode: Radiators only",
           },
           solar_assisted: {
-            icon: "mdi:white-balance-sunny",
             color: "var(--success-color, #43a047)",
             label: "Heating mode: Solar assisted",
           },
           all_heaters: {
-            icon: "mdi:fire",
-            color: "var(--info-color, #1e88e5)",
+            color: "#8e44ad",
             label: "Heating mode: All heaters",
           },
         },
@@ -365,18 +355,15 @@ class SolarHeatingCard extends HTMLElement {
       de: {
         presets: {
           radiators_only: {
-            icon: "mdi:radiator",
             color: "var(--disabled-text-color, var(--secondary-text-color))",
             label: "Heizmodus: Nur Heizkörper",
           },
           solar_assisted: {
-            icon: "mdi:white-balance-sunny",
             color: "var(--success-color, #43a047)",
             label: "Heizmodus: Solarunterstützt",
           },
           all_heaters: {
-            icon: "mdi:fire",
-            color: "var(--info-color, #1e88e5)",
+            color: "#8e44ad",
             label: "Heizmodus: Alle Heizgeräte",
           },
         },
@@ -632,7 +619,7 @@ class SolarHeatingTileCard extends HTMLElement {
     this._shell.className = "shell";
     this._indicators = document.createElement("div");
     this._indicators.className = "indicators";
-    this._presetIndicator = this._createIndicator("mdi:radiator");
+    this._presetIndicator = this._createIndicator("mdi:thermostat");
     this._solarIndicator = this._createIndicator("mdi:white-balance-sunny");
     this._auxiliaryIndicator = this._createIndicator("mdi:radiator");
     this._indicators.append(
@@ -761,7 +748,6 @@ class SolarHeatingTileCard extends HTMLElement {
     const preset = text.presets[attributes.preset_mode];
     this._presetIndicator.hidden = !preset;
     if (preset) {
-      this._presetIndicator.querySelector("ha-icon").setAttribute("icon", preset.icon);
       this._setIndicator(this._presetIndicator, preset.color, preset.label);
     }
     const solarConfigured = attributes.solar_availability_configured === true;
@@ -772,17 +758,11 @@ class SolarHeatingTileCard extends HTMLElement {
       auxiliaryActive &&
       attributes.temperature_difference_override_active === true;
     const overheatLockout = attributes.overheat_lockout_active === true;
-    this._auxiliaryIndicator
-      .querySelector("ha-icon")
-      .setAttribute(
-        "icon",
-        overheatLockout ? "mdi:thermometer-alert" : "mdi:radiator"
-      );
 
     this._setIndicator(
       this._solarIndicator,
       solarAvailable
-        ? "var(--warning-color, #f9a825)"
+        ? "#fdd835"
         : "var(--disabled-text-color, var(--secondary-text-color))",
       `${text.solar}: ${
         !solarConfigured
@@ -793,12 +773,12 @@ class SolarHeatingTileCard extends HTMLElement {
       }`
     );
     const auxiliaryColor = overheatLockout
-      ? "var(--warning-color, #f9a825)"
+      ? "#8e44ad"
       : !auxiliaryActive
         ? "var(--disabled-text-color, var(--secondary-text-color))"
         : deltaOverride
           ? "var(--error-color, #db4437)"
-          : "var(--warning-color, #f9a825)";
+          : "var(--success-color, #43a047)";
     const auxiliaryLabel = overheatLockout
       ? text.overheatLockout
       : `${text.auxiliary}: ${
