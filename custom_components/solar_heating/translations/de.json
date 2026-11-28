@@ -23,21 +23,24 @@
       },
       "solar_threshold": {
         "title": "Solar-Schwellwert konfigurieren",
-        "description": "Lege den Schwellwert für den ausgewählten numerischen Solarsensor fest.",
+        "description": "Lege Ein- und Ausschaltschwellen für den ausgewählten numerischen Solarsensor fest.",
         "data": {
-          "solar_threshold": "Schwellwert der Solarleistung",
-          "solar_threshold_below": "Solarfreigabe bei Unterschreiten aktivieren"
+          "solar_threshold_on": "Einschaltschwelle der Solarverfügbarkeit",
+          "solar_threshold_off": "Ausschaltschwelle der Solarverfügbarkeit",
+          "solar_threshold_below": "Solarfreigabe bei Unterschreiten der Einschaltschwelle aktivieren"
         },
         "data_description": {
-          "solar_threshold": "Für einen Leistungssensor erforderlich. Die Einheit entspricht der Einheit des ausgewählten Sensors.",
-          "solar_threshold_below": "Wenn aktiviert, ist die Solarfreigabe unterhalb des Schwellwerts aktiv. Andernfalls gilt sie ab dem Schwellwert."
+          "solar_threshold_on": "Bei dieser Schwelle wird die Solarverfügbarkeit eingeschaltet. Die Einheit entspricht der Einheit des ausgewählten Sensors.",
+          "solar_threshold_off": "Bei dieser Schwelle wird die Solarverfügbarkeit ausgeschaltet. Im Modus ab/oberhalb muss die Ausschaltschwelle höchstens so hoch wie die Einschaltschwelle sein; im Modus unterhalb mindestens so hoch.",
+          "solar_threshold_below": "Wenn aktiviert, schaltet Solar unterhalb der Einschaltschwelle ein und ab der Ausschaltschwelle aus. Andernfalls schaltet Solar ab der Einschaltschwelle ein und unterhalb der Ausschaltschwelle aus."
         }
       }
     },
     "error": {
       "select_thermostat": "Wähle mindestens ein Heizkörperthermostat aus.",
       "unsupported_thermostat": "Jedes Thermostat muss Heizen unterstützen und das Attribut hvac_action bereitstellen.",
-      "solar_threshold_required": "Gib für den ausgewählten Leistungssensor einen nicht negativen Schwellwert ein."
+      "solar_threshold_required": "Gib für den ausgewählten Leistungssensor nicht negative Schwellwerte ein.",
+      "solar_threshold_order": "Ordne die Schwellwerte passend zur Richtung: Im Modus ab/oberhalb muss die Ausschaltschwelle höchstens so hoch wie die Einschaltschwelle sein, im Modus unterhalb mindestens so hoch."
     },
     "abort": {
       "already_configured": "Eine Heizgruppe mit diesem Namen ist bereits eingerichtet."
@@ -58,14 +61,16 @@
       },
       "solar_threshold": {
         "title": "Solar-Schwellwert konfigurieren",
-        "description": "Lege den Schwellwert für den ausgewählten numerischen Solarsensor fest.",
+        "description": "Lege Ein- und Ausschaltschwellen für den ausgewählten numerischen Solarsensor fest.",
         "data": {
-          "solar_threshold": "Schwellwert der Solarleistung",
-          "solar_threshold_below": "Solarfreigabe bei Unterschreiten aktivieren"
+          "solar_threshold_on": "Einschaltschwelle der Solarverfügbarkeit",
+          "solar_threshold_off": "Ausschaltschwelle der Solarverfügbarkeit",
+          "solar_threshold_below": "Solarfreigabe bei Unterschreiten der Einschaltschwelle aktivieren"
         },
         "data_description": {
-          "solar_threshold": "Für einen Leistungssensor erforderlich. Die Einheit entspricht der Einheit des ausgewählten Sensors.",
-          "solar_threshold_below": "Wenn aktiviert, ist die Solarfreigabe unterhalb des Schwellwerts aktiv. Andernfalls gilt sie ab dem Schwellwert."
+          "solar_threshold_on": "Bei dieser Schwelle wird die Solarverfügbarkeit eingeschaltet. Die Einheit entspricht der Einheit des ausgewählten Sensors.",
+          "solar_threshold_off": "Bei dieser Schwelle wird die Solarverfügbarkeit ausgeschaltet. Im Modus ab/oberhalb muss die Ausschaltschwelle höchstens so hoch wie die Einschaltschwelle sein; im Modus unterhalb mindestens so hoch.",
+          "solar_threshold_below": "Wenn aktiviert, schaltet Solar unterhalb der Einschaltschwelle ein und ab der Ausschaltschwelle aus. Andernfalls schaltet Solar ab der Einschaltschwelle ein und unterhalb der Ausschaltschwelle aus."
         }
       }
     },
@@ -73,7 +78,8 @@
       "name_required": "Gib einen Namen für diese Heizgruppe ein.",
       "select_thermostat": "Wähle mindestens ein Heizkörperthermostat aus.",
       "unsupported_thermostat": "Jedes Thermostat muss Heizen unterstützen und das Attribut hvac_action bereitstellen.",
-      "solar_threshold_required": "Gib für den ausgewählten Leistungssensor einen nicht negativen Schwellwert ein."
+      "solar_threshold_required": "Gib für den ausgewählten Leistungssensor nicht negative Schwellwerte ein.",
+      "solar_threshold_order": "Ordne die Schwellwerte passend zur Richtung: Im Modus ab/oberhalb muss die Ausschaltschwelle höchstens so hoch wie die Einschaltschwelle sein, im Modus unterhalb mindestens so hoch."
     }
   },
   "entity": {

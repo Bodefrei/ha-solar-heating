@@ -107,6 +107,7 @@ class SolarHeatingCard extends HTMLElement {
         background: var(--ha-card-background, var(--card-background-color, white));
         pointer-events: auto;
       }
+      .indicator[hidden] { display: none; }
       ha-icon { --mdc-icon-size: 19px; }
       .indicator ha-icon {
         box-sizing: border-box;
@@ -143,9 +144,14 @@ class SolarHeatingCard extends HTMLElement {
     this._shell.className = "shell";
     this._indicators = document.createElement("div");
     this._indicators.className = "indicators";
+    this._presetIndicator = this._createIndicator("mdi:radiator");
     this._solarIndicator = this._createIndicator("mdi:white-balance-sunny");
     this._auxiliaryIndicator = this._createIndicator("mdi:radiator");
-    this._indicators.append(this._solarIndicator, this._auxiliaryIndicator);
+    this._indicators.append(
+      this._presetIndicator,
+      this._solarIndicator,
+      this._auxiliaryIndicator
+    );
     this.shadowRoot.replaceChildren(style, this._shell);
   }
 
@@ -247,6 +253,12 @@ class SolarHeatingCard extends HTMLElement {
 
     const attributes = state.attributes || {};
     const text = SolarHeatingCard._text[this._language()];
+    const preset = text.presets[attributes.preset_mode];
+    this._presetIndicator.hidden = !preset;
+    if (preset) {
+      this._presetIndicator.querySelector("ha-icon").setAttribute("icon", preset.icon);
+      this._setIndicator(this._presetIndicator, preset.color, preset.label);
+    }
     const solarConfigured = attributes.solar_availability_configured === true;
     const solarAvailable = solarConfigured && attributes.solar_available === true;
     const auxiliaryConfigured = attributes.auxiliary_heating_configured === true;
@@ -306,6 +318,23 @@ class SolarHeatingCard extends HTMLElement {
   static get _text() {
     return {
       en: {
+        presets: {
+          radiators_only: {
+            icon: "mdi:radiator",
+            color: "var(--disabled-text-color, var(--secondary-text-color))",
+            label: "Heating mode: Radiators only",
+          },
+          solar_assisted: {
+            icon: "mdi:white-balance-sunny",
+            color: "var(--success-color, #43a047)",
+            label: "Heating mode: Solar assisted",
+          },
+          all_heaters: {
+            icon: "mdi:fire",
+            color: "var(--info-color, #1e88e5)",
+            label: "Heating mode: All heaters",
+          },
+        },
         solar: "Solar availability",
         available: "Available",
         notAvailable: "Not available",
@@ -320,6 +349,23 @@ class SolarHeatingCard extends HTMLElement {
         tileError: "The Home Assistant tile card could not be loaded.",
       },
       de: {
+        presets: {
+          radiators_only: {
+            icon: "mdi:radiator",
+            color: "var(--disabled-text-color, var(--secondary-text-color))",
+            label: "Heizmodus: Nur Heizkörper",
+          },
+          solar_assisted: {
+            icon: "mdi:white-balance-sunny",
+            color: "var(--success-color, #43a047)",
+            label: "Heizmodus: Solarunterstützt",
+          },
+          all_heaters: {
+            icon: "mdi:fire",
+            color: "var(--info-color, #1e88e5)",
+            label: "Heizmodus: Alle Heizgeräte",
+          },
+        },
         solar: "Solarverfügbarkeit",
         available: "Verfügbar",
         notAvailable: "Nicht verfügbar",
@@ -512,7 +558,7 @@ class SolarHeatingTileCard extends HTMLElement {
       hui-tile-card {
         display: block;
         min-width: 0;
-        --solar-heating-status-reserve: 68px;
+        --solar-heating-status-reserve: 104px;
       }
       .indicators {
         position: absolute;
@@ -537,6 +583,7 @@ class SolarHeatingTileCard extends HTMLElement {
         background: var(--ha-card-background, var(--card-background-color, white));
         pointer-events: auto;
       }
+      .indicator[hidden] { display: none; }
       ha-icon { --mdc-icon-size: 18px; }
       .indicator ha-icon {
         box-sizing: border-box;
@@ -559,7 +606,7 @@ class SolarHeatingTileCard extends HTMLElement {
         box-shadow: var(--ha-card-box-shadow, 0 2px 4px rgba(0, 0, 0, .16));
       }
       @media (max-width: 360px) {
-        hui-tile-card { --solar-heating-status-reserve: 55px; }
+        hui-tile-card { --solar-heating-status-reserve: 88px; }
         .indicators { top: 11px; right: 10px; gap: 3px; }
         .indicator { width: 23px; height: 23px; }
         ha-icon { --mdc-icon-size: 16px; }
@@ -570,9 +617,14 @@ class SolarHeatingTileCard extends HTMLElement {
     this._shell.className = "shell";
     this._indicators = document.createElement("div");
     this._indicators.className = "indicators";
+    this._presetIndicator = this._createIndicator("mdi:radiator");
     this._solarIndicator = this._createIndicator("mdi:white-balance-sunny");
     this._auxiliaryIndicator = this._createIndicator("mdi:radiator");
-    this._indicators.append(this._solarIndicator, this._auxiliaryIndicator);
+    this._indicators.append(
+      this._presetIndicator,
+      this._solarIndicator,
+      this._auxiliaryIndicator
+    );
     this.shadowRoot.replaceChildren(style, this._shell);
   }
 
@@ -691,6 +743,12 @@ class SolarHeatingTileCard extends HTMLElement {
 
     const attributes = state.attributes || {};
     const text = SolarHeatingCard._text[this._language()];
+    const preset = text.presets[attributes.preset_mode];
+    this._presetIndicator.hidden = !preset;
+    if (preset) {
+      this._presetIndicator.querySelector("ha-icon").setAttribute("icon", preset.icon);
+      this._setIndicator(this._presetIndicator, preset.color, preset.label);
+    }
     const solarConfigured = attributes.solar_availability_configured === true;
     const solarAvailable = solarConfigured && attributes.solar_available === true;
     const auxiliaryConfigured = attributes.auxiliary_heating_configured === true;

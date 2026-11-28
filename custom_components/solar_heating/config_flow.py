@@ -1,5 +1,6 @@
 """Config flow for Solar Heating."""
 
+import math
 from typing import Any
 
 import voluptuous as vol
@@ -17,9 +18,12 @@ from .const import (
     CONF_SOLAR_ENTITY,
     CONF_SOLAR_THRESHOLD,
     CONF_SOLAR_THRESHOLD_BELOW,
+    CONF_SOLAR_THRESHOLD_OFF,
+    CONF_SOLAR_THRESHOLD_ON,
     CONF_TEMPERATURE_DIFFERENCE,
     DOMAIN,
 )
+from .logic import solar_thresholds_in_order
 
 
 class SolarHeatingConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -126,8 +130,7 @@ class SolarHeatingOptionsFlow(config_entries.OptionsFlow):
             if _uses_numeric_solar_sensor(data.get(CONF_SOLAR_ENTITY)):
                 self._options_data = data
                 return await self.async_step_solar_threshold()
-            data.pop(CONF_SOLAR_THRESHOLD, None)
-            data.pop(CONF_SOLAR_THRESHOLD_BELOW, None)
+            _remove_solar_thresholds(data)
             return self.async_create_entry(title="", data=data)
 
         return self.async_show_form(
@@ -205,15 +208,24 @@ def _uses_numeric_solar_sensor(solar_entity: str | None) -> bool:
 
 def _solar_threshold_schema(data: dict[str, Any]) -> vol.Schema:
     """Build the threshold form shown only for numeric solar sensors."""
-    threshold = data.get(CONF_SOLAR_THRESHOLD)
-    threshold_field = (
-        vol.Required(CONF_SOLAR_THRESHOLD, default=threshold)
-        if threshold is not None
-        else vol.Required(CONF_SOLAR_THRESHOLD)
+    threshold_on = data.get(
+        CONF_SOLAR_THRESHOLD_ON, data.get(CONF_SOLAR_THRESHOLD)
+    )
+    threshold_off = data.get(
+        CONF_SOLAR_THRESHOLD_OFF, data.get(CONF_SOLAR_THRESHOLD)
+    )
+    threshold_on_field = _required_number_field(
+        CONF_SOLAR_THRESHOLD_ON, threshold_on
+    )
+    threshold_off_field = _required_number_field(
+        CONF_SOLAR_THRESHOLD_OFF, threshold_off
     )
     return vol.Schema(
         {
-            threshold_field: selector.NumberSelector(
+            threshold_on_field: selector.NumberSelector(
+                selector.NumberSelectorConfig(min=0, step=0.1, mode="box")
+            ),
+            threshold_off_field: selector.NumberSelector(
                 selector.NumberSelectorConfig(min=0, step=0.1, mode="box")
             ),
             vol.Required(
@@ -225,11 +237,45 @@ def _solar_threshold_schema(data: dict[str, Any]) -> vol.Schema:
 
 
 def _validate_solar_threshold(data: dict[str, Any]) -> dict[str, str]:
-    """Require a non-negative threshold for numeric solar sensors."""
-    threshold = data.get(CONF_SOLAR_THRESHOLD)
-    if threshold is None or threshold < 0:
-        return {CONF_SOLAR_THRESHOLD: "solar_threshold_required"}
+    """Require valid thresholds ordered for the selected activation direction."""
+    threshold_on = data.get(
+        CONF_SOLAR_THRESHOLD_ON, data.get(CONF_SOLAR_THRESHOLD)
+    )
+    threshold_off = data.get(
+        CONF_SOLAR_THRESHOLD_OFF, data.get(CONF_SOLAR_THRESHOLD)
+    )
+    if any(
+        not isinstance(value, (int, float))
+        or isinstance(value, bool)
+        or not math.isfinite(value)
+        or value < 0
+        for value in (threshold_on, threshold_off)
+    ):
+        return {CONF_SOLAR_THRESHOLD_ON: "solar_threshold_required"}
+    activate_below = data.get(CONF_SOLAR_THRESHOLD_BELOW, False)
+    if not solar_thresholds_in_order(
+        threshold_on, threshold_off, activate_below
+    ):
+        return {CONF_SOLAR_THRESHOLD_OFF: "solar_threshold_order"}
     return {}
+
+
+def _required_number_field(name: str, default: Any) -> vol.Marker:
+    """Create a required numeric field, preserving an existing value as default."""
+    return (
+        vol.Required(name, default=default)
+        if default is not None
+        else vol.Required(name)
+    )
+
+
+def _remove_solar_thresholds(data: dict[str, Any]) -> None:
+    """Remove numeric threshold settings when a binary signal is selected."""
+    # Explicit None values override legacy settings retained in entry.data.
+    data[CONF_SOLAR_THRESHOLD] = None
+    data[CONF_SOLAR_THRESHOLD_ON] = None
+    data[CONF_SOLAR_THRESHOLD_OFF] = None
+    data[CONF_SOLAR_THRESHOLD_BELOW] = False
 
 
 def _validate_thermostats(hass, climate_entities: list[str]) -> dict[str, str]:
